@@ -193,3 +193,16 @@ def test_temporal_descriptions_state_the_overlap():
             assert abs(stated[0] - 100 * ov["T"]) <= 2, (name, mode.name, stated, ov)
             if "F" in ov:  # spectro_temporal: bands side by side
                 assert ov["F"] == 0.0 and "no overlap between bands" in text
+
+
+def test_series_table_has_an_overlap_column():
+    pytest.importorskip("sphinx")
+    import importlib.util
+    from pathlib import Path
+
+    path = Path(__file__).resolve().parents[2] / "doc" / "_ext" / "series_table.py"
+    spec = importlib.util.spec_from_file_location("series_table", path)
+    ext = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(ext)
+    row = ext._row(get_mode("esc50"))  # S, p, n_t, n_t / p, overlap, defaults
+    assert row[:5] == ["9", "20", "86", "4.3", "T 50 %"]

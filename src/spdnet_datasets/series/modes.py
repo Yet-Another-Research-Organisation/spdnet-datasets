@@ -642,8 +642,8 @@ SERIES_MODES["nilearn"] = {
         "temporal", _p_windows, ("T", "R"),
         {"window": None, "step": None, "window_over_p": 2.0, "min_windows": None},
         "dynamic connectivity: windows of 2p volumes (50 % overlap); variables = the p "
-        "regions; at least 3 windows; nilearn NKI (Destrieux atlas) only, Ledoit-Wolf "
-        "(with the SCM every window is masked)", (895, 148), family="temporal",
+        "regions; at least 3 windows; nilearn NKI (Destrieux atlas) only", (895, 148),
+        family="temporal",
         estimator="ledoit_wolf", min_tokens=3, allowed={"dataset": ("nki",)}),
 }
 
