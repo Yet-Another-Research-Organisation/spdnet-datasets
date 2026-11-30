@@ -23,10 +23,9 @@ from .modes import get_mode
 __all__ = ["CovarianceSeries", "collate_series"]
 
 SUBSETS = (None, "train", "val", "test")
-LOADER_ESTIMATOR_FIXED = {"hdm05", "deephsfruit"}  # given covariances: no estimator choice
+LOADER_ESTIMATOR_FIXED = {"deephsfruit"}  # given covariances: no estimator choice
 # adapters built from objects (a MOABB dataset and paradigm, a nilearn fetcher): instances only
-ADAPTERS = {"MOABBCovariances": "moabb", "MOABBDataset": "moabb",
-            "NilearnConnectomes": "nilearn"}
+ADAPTERS = {"MOABBCovariances": "moabb", "NilearnConnectomes": "nilearn"}
 # loaders built by name store the samples their preprocessing drops for a global n < 2p (the
 # tokens have their own n_t): series_samples() then exposes them (silent or empty data stay out)
 RECOVER = {"esc50": {"min_frames": 1}, "gtzan": {"min_frames": 1},

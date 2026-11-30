@@ -187,7 +187,7 @@ fewer than `2p` leaf pixels is masked. The `spatial` mode keeps the 204 bands (`
 
 ```{note}
 **Known limits.** With windows of p ≥ 45 bands, the SPD transformer diverges at learning
-rate 1e-3 (on every seed for HyperLeaf at p = 48); use 1e-4 (SPD transformer study, extended report of 2026-11-27, section 12.5, R23).
+rate 1e-3 on 10 of the 12 caches of the study; use 1e-4 (SPD transformer study, extended report of 2026-11-27, section 12.5, R23).
 ```
 
 ```{dataset-figure} hyperleaf/series_spatio_spectral
