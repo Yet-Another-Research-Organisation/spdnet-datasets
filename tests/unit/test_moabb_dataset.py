@@ -335,3 +335,16 @@ def test_structured_raw_and_sampling_rate(cache):
     data.interval = [0.0, 0.39]
     ds = _make(cache, dataset=data, paradigm=par)
     assert ds.sfreq == pytest.approx(100.0) and ds.passband == (8.0, 32.0)
+
+
+def test_random_split(cache):
+    from ._random_split import assert_random_split
+
+    def make(**kw):
+        kw.setdefault("split", "recommended")
+        return _make(cache, **kw)
+
+    ds = assert_random_split(make, leaky=True, subset=False)
+    opts = _make(cache, split="random", random_split_options={"test_ratio": 0.5})
+    assert len(opts.splits["random"]["test"]) == round(0.5 * len(opts))
+    assert ds.splits["random"]["test"].tolist() != opts.splits["random"]["test"].tolist()

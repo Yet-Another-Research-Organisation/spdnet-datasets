@@ -86,3 +86,18 @@ def test_structured_raw_tuzel_features(mstar_dir):
     np.testing.assert_allclose(x[..., 7] ** 2 + x[..., 8] ** 2, 1.0, rtol=1e-6)
     with pytest.raises(ValueError, match="complex"):
         MSTARDataset(mstar_dir, crop=16, return_raw=True, verbose=False).structured_raw(0)
+
+
+def test_random_split_without_groups_does_not_warn(mstar_dir):
+    from ._random_split import assert_random_split
+
+    def make(**kw):
+        return MSTARDataset(mstar_dir, crop=16, return_raw=True, balance="weights",
+                            verbose=False, **kw)
+
+    ds = assert_random_split(make, leaky=False, cov=False, subset=False)
+    y = ds.targets[ds.splits["random"]["train"]]
+    counts = np.bincount(y, minlength=len(ds.classes))
+    np.testing.assert_allclose(ds.class_weights * counts, (ds.class_weights * counts)[0])
+    with pytest.raises(ValueError, match="Unknown split"):
+        make(split="nope")

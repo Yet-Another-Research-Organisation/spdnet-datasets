@@ -130,7 +130,7 @@ def test_subset_attributes_are_aligned(esc50_dir, tmp_path):
     assert len(ds.groups) == len(ds.labels) == len(ds.meta) == len(ds) == 23
     assert set(ds.meta["fold"]) == {1, 4, 5}
     assert [ds[i][1] for i in range(len(ds))] == ds.labels.tolist()
-    assert ds.splits == {} and set(ds.full_splits) == {"official", "recommended"}
+    assert ds.splits == {} and set(ds.full_splits) == {"official", "recommended", "random"}
     with pytest.raises(ValueError, match="Unknown split"):
         create_dataloaders(ds, num_workers=0, split="recommended", verbose=False)
 
@@ -262,7 +262,10 @@ def test_series_samples_recover_the_short_clips(tmp_path):
     short = full.meta["id"].tolist().index("2-201-B-1.wav")
     assert 0 < len(full.structured_raw(short)) < 40
     # official folds on the larger list: the kept clips keep their part, no source shared
+    # ("random" is a sample-level split drawn on each list, so it is not compared)
     for name, parts in full.splits.items():
+        if name == "random":
+            continue
         for part, idx in parts.items():
             ids = set(full.meta["id"].iloc[idx])
             assert set(ds.meta["id"].iloc[ds.splits[name][part]]) <= ids
@@ -270,3 +273,13 @@ def test_series_samples_recover_the_short_clips(tmp_path):
     # the default preprocessing (no min_frames) keeps its cache key and excludes both
     b = fetch_esc50(root, cache_dir=tmp_path / "cache")
     assert len(b.excluded) == 2 and len(b.meta) == 18
+
+
+def test_esc50_random_split(esc50_dir, tmp_path):
+    from ._random_split import assert_random_split
+
+    ds = assert_random_split(lambda **kw: _esc(esc50_dir, tmp_path, **kw), leaky=True)
+    w = _esc(esc50_dir, tmp_path, split="random", balance="weights")
+    assert w.class_weights is not None
+    sub = _esc(esc50_dir, tmp_path, split="random", subset="test")
+    np.testing.assert_array_equal(sub.labels, ds.labels[ds.splits["random"]["test"]])
