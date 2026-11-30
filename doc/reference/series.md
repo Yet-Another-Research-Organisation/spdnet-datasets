@@ -14,7 +14,7 @@ modes of every dataset.
 
 ```{eval-rst}
 .. automodule:: spdnet_datasets.series.modes
-   :members: SeriesMode, get_mode, FAMILIES
+   :members: SeriesMode, get_mode, window_overlap, format_overlap, FAMILIES
 
 .. data:: SERIES_MODES
 

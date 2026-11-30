@@ -174,22 +174,15 @@ their defaults come from the registry; the first one is the default.
 ```{series-table} mvdoppler
 ```
 
-The loader stacks the two radar views (2 × 32 bins, 64 channels). Pooling into
-16 channels averages 4 bins of one view, and the spectral sub-bands (16 channels, step 16)
-never mix the views. `temporal_w64` (R23) keeps the 64 channels: same `p` as the R23 cache
-`mvdoppler_w64`, whose 64 variables were the central bins of view x only; `n_t = 64 = p`,
-so Ledoit-Wolf and `allow_small_n=True` by default.
+The loader stacks the two radar views (2 × 32 bins, 64 channels). `temporal`
+pools them into 16 channels (4 bins of one view each), in windows of 64 frames at step 32
+(50 % overlap). `spectro_temporal` cuts 4 time windows at 50 % overlap times sub-bands of
+16 channels side by side (no overlap between bands), which never mix the views.
 
 ```{dataset-figure} mvdoppler/series_temporal
 ```
 
-```{dataset-figure} mvdoppler/series_spectral
-```
-
 ```{dataset-figure} mvdoppler/series_spectro_temporal
-```
-
-```{dataset-figure} mvdoppler/series_temporal_w64
 ```
 
 Measured on the real data (BERTHA, November 2026, default parameters of each mode,
@@ -200,9 +193,7 @@ tokens.
 | Mode | Samples | S (max / median) | p | n_t (median, min) | n_t / p | SPD tokens | κ (5 / 50 / 95 %) |
 |---|---|---|---|---|---|---|---|
 | `temporal` | 54 834 | 7 / 7 | 16 | 64 (64) | 4.0 | 100.00 % | 1.8e+02 / 5.6e+02 / 1.5e+03 |
-| `spectral` | 54 834 | 4 / 4 | 16 | 256 (256) | 16.0 | 100.00 % | 6.9e+00 / 6.6e+01 / 2.1e+02 |
 | `spectro_temporal` | 54 834 | 16 / 16 | 16 | 102 (102) | 6.4 | 100.00 % | 1.7e+01 / 1.2e+02 / 4.0e+02 |
-| `temporal_w64` | 54 834 | 7 / 7 | 64 | 64 (64) | 1.0 | 100.00 % | 9.6e+01 / 2.3e+02 / 5.8e+02 |
 
 Every default can be overridden by name:
 

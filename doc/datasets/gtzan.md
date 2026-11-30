@@ -164,20 +164,22 @@ their defaults come from the registry; the first one is the default.
 ```{series-table} gtzan
 ```
 
-The spectral modes and `temporal_mel64` need the 64 log-mel bands (loader built with
-`features="logmel"`). The loader stores every clip with a non-silent frame (`min_frames=1`) and the series keep
-them through `series_samples()` (column *Samples*: series and loader counts). `temporal_mel64` (R23) has `n_t = 258 ≥ 2p`: no derogation.
+`temporal` cuts the 20 MFCC into windows of 3 s (258 frames) at step 129: 50 %
+overlap. `spectro_temporal` needs the 64 log-mel bands (loader built with
+`features="logmel"`): 4 time windows at 50 % overlap times 4 sub-bands of 16 bands, no
+overlap between bands. The loader stores every clip with a non-silent frame (`min_frames=1`) and the series keep
+them through `series_samples()` (column *Samples*: series and loader counts).
+
+```{note}
+**Known limits.** On ESC-50, GTZAN and BirdSet the SPD transformer has no advantage over its
+Euclidean mirror (equal on GTZAN and BirdSet, mirror ahead by 1.8 points on ESC-50; SPD transformer study, extended report of 2026-11-27,
+section 11.6, R10).
+```
 
 ```{dataset-figure} gtzan/series_temporal
 ```
 
-```{dataset-figure} gtzan/series_spectral
-```
-
 ```{dataset-figure} gtzan/series_spectro_temporal
-```
-
-```{dataset-figure} gtzan/series_temporal_mel64
 ```
 
 Measured on the real data (BERTHA, November 2026, default parameters of each mode,
@@ -188,9 +190,7 @@ tokens.
 | Mode | Samples | S (max / median) | p | n_t (median, min) | n_t / p | SPD tokens | κ (5 / 50 / 95 %) |
 |---|---|---|---|---|---|---|---|
 | `temporal` | 985 | 20 / 20 | 20 | 258 (258) | 12.9 | 99.92 % | 1.3e+02 / 5.2e+02 / 5.9e+03 |
-| `spectral` | 985 | 7 / 7 | 16 | 2 582 (2 397) | 161.4 | 98.55 % | 5.1e+01 / 2.2e+02 / 1.3e+03 |
 | `spectro_temporal` | 985 | 16 / 16 | 16 | 1 032 (958) | 64.5 | 96.80 % | 5.1e+01 / 2.4e+02 / 1.9e+03 |
-| `temporal_mel64` | 985 | 20 / 20 | 64 | 258 (258) | 4.0 | 100.00 % | 3.0e+02 / 1.2e+03 / 4.5e+03 |
 
 Every default can be overridden by name:
 

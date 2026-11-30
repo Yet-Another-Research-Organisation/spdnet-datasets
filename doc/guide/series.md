@@ -29,8 +29,8 @@ mode (`SeriesMode.family`), and the tables never mix them.
   dates of a satellite time series. Token `k + 1` comes after token `k`.
 - **Vision tokens** (`family="vision"`). The tokens are windows of **one**
   measurement, as the patches of a vision transformer: spatial and/or spectral
-  windows of a hyperspectral cube, sub-bands of a whole recording, joints of a
-  skeleton. Their order is a convention (row-major, spatial-major), not time.
+  windows of a hyperspectral cube, windows inside an object. Their order is a
+  convention (row-major, spatial-major), not time.
 
 ## Token types
 
@@ -84,7 +84,7 @@ For a spectrogram: time windows × frequency sub-bands, ordered time-major.
 
 Body parts (groups of joints) in each time window, ordered window-major.
 
-```{dataset-figure} ntu120/series_part_temporal
+```{dataset-figure} ntu120/series_part
 ```
 
 ### Dates and periods
@@ -111,6 +111,12 @@ array. Along one axis of length `n`:
   cuts an object (a grain, a fruit) into halves whatever its size.
 - An axis shorter than one window gives one token over the whole axis (a short audio
   clip, a short gesture).
+
+The overlap of consecutive windows, per cut axis, is given by
+{meth}`SeriesMode.overlap() <spdnet_datasets.series.modes.SeriesMode.overlap>` (from the token
+positions of a typical sample) and in the *Overlap* column of the tables; the
+description of every time-series mode states it. Evenly spread windows (NTU) overlap
+by a share that depends on the sequence length.
 
 ## Default parameters
 
@@ -148,9 +154,19 @@ SPD estimate (see {doc}`principles`). Before building anything,
 values that would fix it.
 
 `allow_small_n=True` accepts such tokens and estimates them with Ledoit-Wolf
-shrinkage. It is a documented derogation: the large-p modes of the R23 study
-(`temporal_mel64` of ESC-50, `temporal_w64` of MVDoppler, `window_p45` and
-`window_p75` of NTU) have it by default, and their tables say so.
+shrinkage. It is a documented derogation: the large-p mode `window_p45` of NTU (R23
+study, `p = 45`) has it by default, and its table says so. When the tokens of a
+typical sample have fewer than `2p` observations, building the series emits one
+`UserWarning` with the measured `n_t / p`.
+
+## Modes restricted to some loader settings
+
+A mode can be defined for some settings of its loader only (`SeriesMode.allowed`):
+the MOABB series for the Cho2017 dataset, the nilearn series for the NKI dataset,
+the HyperPistachio series for the `coarse` and `fine` tasks (not the regression).
+With another setting, `CovarianceSeries` raises a `ValueError` that names the allowed
+values; built by name, it raises before the loader is built. The loader itself still
+gives its single covariances.
 
 ## Masked tokens
 
@@ -182,8 +198,8 @@ changing the split does not recompute them.
 
 A few modes also standardise each variable before tokenizing, with means and standard
 deviations fitted on the training samples of the split (`SeriesMode.standardize`):
-the PASTIS-R fusion of reflectances and decibels, the Pol-InSAR log-powers, and the
-NTU coordinates of the `part`, `jointcov` and `axis` modes.
+the Pol-InSAR log-powers, the AIR-PolSAR-Seg variables and the NTU coordinates of the
+`part` and `axis` modes.
 
 ## Splits and leakage
 
@@ -207,7 +223,7 @@ without data, and sequences shorter than `2p` frames or pixels for the loader's 
 
 The loader must expose every sample (`subset=None`); pass `subset` to
 `CovarianceSeries` instead. A loader instance can also be wrapped:
-`CovarianceSeries(ESC50Dataset(features="logmel"), "spectral")`. The mode then
+`CovarianceSeries(ESC50Dataset(features="logmel"), "spectro_temporal")`. The mode then
 checks that the instance has the settings it needs (here `features="logmel"`).
 
 ## Cache
@@ -226,19 +242,19 @@ loader (`T × F` spectrogram, `H × W × B` window or image, `T × J × 3` skele
 loaders whose `raw` output had lost the layout got a hook that reads it again
 without changing their outputs: HyperLeaf (whole image instead of the leaf pixels),
 NTU (skeleton), Rices_90 and DeepHS-Fruit (object box), Pol-InSAR-Island (cell
-grid), PASTIS-R (`s2_dates`, `s1s2_periods`) and Dop-NET (`doppler_bands`: the 128
-central Doppler bins of `real.series.dopnet_series`). HDM05 has no trajectories:
-the local and ETH copies hold covariances only, and its hook raises a clear error.
+grid), PASTIS-R (`s2_dates`) and Dop-NET (`doppler_bands`: the 128
+central Doppler bins of `real.series.dopnet_series`). HDM05 has no series mode:
+the local and ETH copies hold covariances only, without trajectories.
 
-The SAR loaders without covariance get real variables, never a complex covariance:
-log-amplitudes of the channels and the absolute derivatives of their mean (S1SLC_CVDL,
-ATRNet-STAR, AIR-PolSAR-Seg), the region-covariance features of Tuzel et al. on the
-complex MSTAR chips, and every dual-polarisation date of a CPAZMaL block
-(`CPAZMaLDataset.date_stack`, one orbit or both). The adapters have hooks too:
-`MOABBCovariances.structured_raw` (epoch `T × C`, with `sfreq` and `passband`) and
+The SAR series use real variables, never a complex covariance: the log-amplitudes of
+the AIR-PolSAR-Seg channels and the absolute derivatives of their mean, and every
+dual-polarisation date of both orbits of a CPAZMaL block (`CPAZMaLDataset.date_stack`).
+S1SLC_CVDL, ATRNet-STAR and MSTAR have no series mode for now (their loaders keep
+their `structured_raw` hooks). The adapters have hooks too:
+`MOABBCovariances.structured_raw` (epoch `T × C`) and
 `NilearnConnectomes.structured_raw` (scan `T × regions`). Built from objects, they are
-passed as instances; a mode parameter listed in `from_loader` (the sampling rate of the
-filter bank) is then read from the instance.
+passed as instances; a mode parameter listed in `from_loader` is then read from the
+instance.
 
 ### Samples the loader drops
 

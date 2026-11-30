@@ -474,13 +474,18 @@ their defaults come from the registry; the first one is the default.
 ```
 
 Dynamic connectivity: windows of 2p volumes at 50 % overlap over the region time
-series of `NilearnConnectomes` (an instance: no loader name), estimated with Ledoit-Wolf. A
-dataset whose typical scan gives fewer than 3 windows raises `ValueError` (ABIDE with the
-`tt` atlas, p = 97, needs 388 volumes, and its scans have 78 to 316); shorter scans of a
-longer dataset are kept and counted (`describe()["n_short"]`: 6 of the 38 ADHD scans, which
-last 78 to 261 volumes, give 1 or 2 windows). `haxby` raises (its samples are blocks of 9 volumes).
-With the SCM, every NKI window is masked: the cleaned series of a 296-volume window have a
-numerical rank of 56 for p = 148.
+series of `NilearnConnectomes` (an instance: no loader name), estimated with Ledoit-Wolf. The
+series is defined for the NKI enhanced dataset only (`NilearnConnectomes("nki")`, Destrieux
+atlas, p = 148, scans of 895 volumes: 6 windows of 296 volumes); with another nilearn dataset,
+`CovarianceSeries` raises a `ValueError`, and the loader still gives its single covariances.
+A scan too short for 3 windows raises `ValueError`; shorter scans of the dataset are kept and
+counted (`describe()["n_short"]`).
+
+```{note}
+**Known limits.** Ledoit-Wolf is mandatory: with the SCM, every NKI window is masked (the
+cleaned series of a 296-volume window have a numerical rank of 56 for p = 148; measured
+here).
+```
 
 ```{dataset-figure} nilearn/series_temporal
 ```
@@ -492,8 +497,6 @@ tokens.
 
 | Mode | Samples | S (max / median) | p | n_t (median, min) | n_t / p | SPD tokens | κ (5 / 50 / 95 %) |
 |---|---|---|---|---|---|---|---|
-| `temporal` (development (msdl)) | 155 | 4 / 4 | 39 | 78 (78) | 2.0 | 100.00 % | 2.1e+01 / 4.2e+01 / 9.9e+01 |
-| `temporal` (adhd (msdl)) | 38 | 6 / 4 | 39 | 78 (78) | 2.0 | 100.00 % | 1.6e+01 / 3.2e+01 / 5.3e+01 |
 | `temporal` (nki (destrieux)) | 99 | 6 / 6 | 148 | 296 (296) | 2.0 | 100.00 % | 1.5e+03 / 2.9e+03 / 8.5e+03 |
 
 The adapter is built from objects, so the series wraps an instance; every default
@@ -503,9 +506,9 @@ can be overridden:
 from spdnet_datasets.nilearn import NilearnConnectomes
 from spdnet_datasets.series import CovarianceSeries, collate_series
 
-scans = NilearnConnectomes("development")  # MSDL atlas, p = 39, T = 168
-series = CovarianceSeries(scans)  # windows of 2p = 78 volumes: 4 tokens
-series = CovarianceSeries(scans, "temporal", window=84, step=28)  # 4 windows of 84
+scans = NilearnConnectomes("nki")  # Destrieux atlas, p = 148, T = 895
+series = CovarianceSeries(scans)  # windows of 2p = 296 volumes: 6 tokens
+series = CovarianceSeries(scans, "temporal", window=444, step=148)  # 5 windows of 3p
 (tokens, mask), label = series[0]
 ```
 <!-- /covariance-series -->

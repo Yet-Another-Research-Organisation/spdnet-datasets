@@ -202,6 +202,11 @@ their defaults come from the registry; the first one is the default.
 The windows are those of the loader (version 2: 15 × 15 windows of the
 official spatial split with its buffer), with one band in two (64 bands).
 
+```{note}
+**Known limits.** On Chikusei the Euclidean mirror beats the SPD transformer by 6.0 points
+(SPD transformer study, extended report of 2026-11-27, section 11.6, R10).
+```
+
 ```{dataset-figure} chikusei/series_spectral
 ```
 

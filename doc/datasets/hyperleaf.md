@@ -185,6 +185,11 @@ pixels are observations: a spatial window holds far fewer than 2 784 of them, an
 fewer than `2p` leaf pixels is masked. The `spatial` mode keeps the 204 bands (`2p = 408`).
 `spectral_w48`, `spectral_w64` and `spectral_w96` are the R23 large-p series (step 16).
 
+```{note}
+**Known limits.** With windows of p ≥ 45 bands, the SPD transformer diverges at learning
+rate 1e-3 (on every seed for HyperLeaf at p = 48); use 1e-4 (SPD transformer study, extended report of 2026-11-27, section 12.5, R23).
+```
+
 ```{dataset-figure} hyperleaf/series_spatio_spectral
 ```
 

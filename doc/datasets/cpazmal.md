@@ -222,9 +222,9 @@ their defaults come from the registry; the first one is the default.
 
 The samples are the 12 × 12 pixel blocks of the parcels (loader `block=12`,
 `n_dates=12`, `min_pixels=48`: at least 2p = 48 pixels valid on the loader's 12 dates), grouped
-by parcel. `CPAZMaLDataset.date_stack` reads from the HDF5 file every date common to HH and HV
-of the orbit (30 descending dates: 4 windows; `loader_kwargs={"orbit": "ASC"}` gives the 21
-ascending dates and 3 windows). A pixel invalid on a date of a window (outside the polygon,
+by parcel. `CPAZMaLDataset.date_stack(i, orbit="both")` reads from the HDF5 file every date
+common to HH and HV of both orbits. `dates_both` (the only mode) cuts windows of 6 date
+pairs at step 3 (50 % overlap). A pixel invalid on a date of a window (outside the polygon,
 nodata) is left out of that token only, and a token with fewer than 48 valid pixels is masked.
 
 `dates_both` mixes the two orbits. The geocoded stacks of the ascending and descending passes
@@ -236,9 +236,6 @@ orbit stays in the variables (HH and HV ascending, then descending), so that a v
 one meaning: incidence, layover and shadow differ between the orbits. The 8 descending dates
 after the last ascending HV acquisition (2020-10-11) are not used.
 
-```{dataset-figure} cpazmal/series_dates
-```
-
 ```{dataset-figure} cpazmal/series_dates_both
 ```
 
@@ -249,9 +246,7 @@ tokens.
 
 | Mode | Samples | S (max / median) | p | n_t (median, min) | n_t / p | SPD tokens | κ (5 / 50 / 95 %) |
 |---|---|---|---|---|---|---|---|
-| `dates` | 10 695 | 4 / 4 | 24 | 144 (48) | 6.0 | 99.76 % | 4.6e+01 / 1.6e+02 / 1.5e+03 |
 | `dates_both` | 10 695 | 6 / 6 | 24 | 144 (48) | 6.0 | 98.18 % | 4.1e+01 / 1.5e+02 / 1.1e+03 |
-| `dates` (ascending orbit) | 11 713 | 3 / 3 | 24 | 144 (48) | 6.0 | 99.92 % | 3.5e+01 / 1.5e+02 / 1.2e+03 |
 
 Every default can be overridden by name:
 
@@ -259,7 +254,7 @@ Every default can be overridden by name:
 from spdnet_datasets.series import CovarianceSeries, collate_series
 
 series = CovarianceSeries("cpazmal")
-series = CovarianceSeries("cpazmal", "dates", window=6, step=3)  # windows of 6 dates (p = 12)
+series = CovarianceSeries("cpazmal", "dates_both", window=4, step=2)  # windows of 4 date pairs (p = 16)
 (tokens, mask), label = series[0]
 ```
 <!-- /covariance-series -->

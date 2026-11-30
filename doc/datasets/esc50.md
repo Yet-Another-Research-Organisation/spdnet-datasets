@@ -181,25 +181,27 @@ their defaults come from the registry; the first one is the default.
 ```{series-table} esc50
 ```
 
-The spectral modes and `temporal_mel64` need the 64 log-mel bands: built by name,
-the loader gets `features="logmel"`. Built by name, the loader also stores the clips with
-fewer than 2p non-silent frames (`min_frames=1`; 2p = 40 with the MFCC, 128 with the log-mel
-bands) and the series wrap the copy returned by `series_samples()`: they keep the clips that
+`temporal` cuts the 20 MFCC into windows of 1 s (86 frames) at step 43: 50 %
+overlap. `spectro_temporal` needs the 64 log-mel bands (built by name, the loader gets
+`features="logmel"`): 4 time windows at 50 % overlap times 4 sub-bands of 16 bands side by
+side (no overlap between bands). Built by name, the loader also stores the clips with
+fewer than 2p non-silent frames (`min_frames=1`; 2p = 40 with the MFCC, 32 with a sub-band of
+16 log-mel bands) and the series wrap the copy returned by `series_samples()`: they keep the clips that
 have no `p × p` covariance of the loader (column *Samples*: both counts); clips without any
-non-silent frame stay excluded. The official folds are those of the loader. `temporal_mel64` (R23) has
-`n_t = 86 < 2p = 128`: Ledoit-Wolf, `allow_small_n=True` by default. A clip shorter than one
+non-silent frame stay excluded. The official folds are those of the loader. A clip shorter than one
 window gives a single token over the whole clip; silent windows are masked.
+
+```{note}
+**Known limits.** On ESC-50, GTZAN and BirdSet the SPD transformer has no advantage over its
+Euclidean mirror (equal on GTZAN and BirdSet, mirror ahead by 1.8 points on ESC-50; SPD transformer study, extended report of 2026-11-27,
+section 11.6, R10). The largest log10 κ of the tokens of the study reaches 7.3 on ESC-50 and
+BirdSet (SPD transformer study, extended report of 2026-11-27, section 11.3).
+```
 
 ```{dataset-figure} esc50/series_temporal
 ```
 
-```{dataset-figure} esc50/series_spectral
-```
-
 ```{dataset-figure} esc50/series_spectro_temporal
-```
-
-```{dataset-figure} esc50/series_temporal_mel64
 ```
 
 Measured on the real data (BERTHA, November 2026, default parameters of each mode,
@@ -210,9 +212,7 @@ tokens.
 | Mode | Samples | S (max / median) | p | n_t (median, min) | n_t / p | SPD tokens | κ (5 / 50 / 95 %) |
 |---|---|---|---|---|---|---|---|
 | `temporal` | 2 000 (loader 1 996) | 9 / 9 | 20 | 86 (45) | 4.3 | 97.41 % | 1.5e+02 / 4.2e+03 / 6.8e+06 |
-| `spectral` | 2 000 (loader 1 905) | 7 / 7 | 16 | 427 (33) | 26.7 | 93.31 % | 2.8e+01 / 8.7e+02 / 1.4e+04 |
 | `spectro_temporal` | 2 000 (loader 1 905) | 16 / 16 | 16 | 170 (32) | 10.6 | 83.83 % | 2.2e+01 / 7.1e+02 / 2.0e+04 |
-| `temporal_mel64` | 2 000 (loader 1 905) | 9 / 9 | 64 | 86 (30) | 1.3 | 99.96 % | 4.3e+01 / 8.4e+02 / 5.7e+03 |
 
 Every default can be overridden by name:
 

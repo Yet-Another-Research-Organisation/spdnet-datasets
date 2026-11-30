@@ -199,7 +199,7 @@ fruit = DeepHSFruitDataset(camera="NIR")                              # 252 band
 - `return_mean=True` and `return_raw=True` are available; `modality=` is kept as
   an alias of `camera=`.
 
-<!-- covariance-series: generated section, edit write_sections.py -->
+<!-- covariance-series: written by hand (not by write_sections.py: statistics of the raw cubes) -->
 ## Covariance series
 
 {class}`~spdnet_datasets.series.CovarianceSeries` cuts each fruit cube into a series of
@@ -212,12 +212,16 @@ their defaults come from the registry; the first one is the default.
 Built by name, the loader is in `classification_mode="ripeness"` (the R2
 cache: 3 states). The fruit is read from the ENVI sources (`DeepHSFruitDataset.structured_raw`,
 224 bands, Otsu mask on the 760-880 nm mean as `real.series.deephs_series`), cropped to its
-bounding box; quadrants are halves of the box.
+bounding box; quadrants are halves of the box. `spectral`: windows of 16 bands at step 8
+(50 % overlap); `spatio_spectral`: 4 quadrants times windows of 32 bands side by side.
 
-```{dataset-figure} deephsfruit/series_spectral
+```{note}
+**Known limits.** On the ripeness task, no model of the transformer study beats the majority
+class: the covariances do not carry this task (SPD transformer study, extended report of
+2026-11-27, section E.4, R2).
 ```
 
-```{dataset-figure} deephsfruit/series_spatial
+```{dataset-figure} deephsfruit/series_spectral
 ```
 
 ```{dataset-figure} deephsfruit/series_spatio_spectral
@@ -230,7 +234,6 @@ series, median observations per token, fraction of SPD tokens and median conditi
 | Mode | Samples | S (max / median) | p | n_t (median) | n_t / p | SPD tokens | κ median |
 |---|---|---|---|---|---|---|---|
 | `spectral` | 596 | 27 / 27 | 16 | 36 077 | 2 254.8 | 100.0 % | 7.2e+03 |
-| `spatial` | 596 | 4 / 4 | 16 | 8 970 | 560.6 | 100.0 % | 3.1e+05 |
 | `spatio_spectral` | 596 | 28 / 28 | 32 | 8 970 | 280.3 | 100.0 % | 1.7e+04 |
 
 Every default can be overridden by name:

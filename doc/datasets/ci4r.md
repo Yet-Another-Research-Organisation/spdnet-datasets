@@ -210,12 +210,11 @@ their defaults come from the registry; the first one is the default.
 
 The parameters of the former `real.series.ci4r_series`: the central half of the
 Doppler axis (loader `band=0.5`, 64 bins) averaged into 16 bands, 13 windows of 200 columns at
-step 100 (`cover=False`: the last 75 columns are not used, as before), Ledoit-Wolf.
+step 100 (50 % overlap; `cover=False`: the last 75 columns are not used, as before),
+Ledoit-Wolf. `spectro_temporal`: 4 time windows at 50 % overlap times sub-bands of 16 bins,
+no overlap between bands.
 
 ```{dataset-figure} ci4r/series_temporal
-```
-
-```{dataset-figure} ci4r/series_spectral
 ```
 
 ```{dataset-figure} ci4r/series_spectro_temporal
@@ -229,7 +228,6 @@ tokens.
 | Mode | Samples | S (max / median) | p | n_t (median, min) | n_t / p | SPD tokens | κ (5 / 50 / 95 %) |
 |---|---|---|---|---|---|---|---|
 | `temporal` | 646 | 13 / 13 | 16 | 200 (200) | 12.5 | 100.00 % | 1.1e+02 / 4.3e+02 / 1.4e+03 |
-| `spectral` | 646 | 7 / 7 | 16 | 1 475 (1 475) | 92.2 | 100.00 % | 5.6e+02 / 1.7e+03 / 4.0e+03 |
 | `spectro_temporal` | 646 | 16 / 16 | 16 | 590 (590) | 36.9 | 99.15 % | 2.0e+02 / 1.0e+03 / 2.4e+03 |
 
 Every default can be overridden by name:
