@@ -16,9 +16,9 @@ one series per agricultural parcel, the observations of a covariance being the p
   ``caps`` = (train, val, test).
 
 .. note::
-   :class:`spdnet_datasets.series.CovarianceSeries` now builds these series on top of the main
-   loaders (their samples, splits and groups) for the S1 + S2 fusion (``CovarianceSeries("pastis_r", "s1s2_fusion")``). See the guide page
-   "Covariance series". This module is kept to reproduce earlier results.
+   :class:`spdnet_datasets.series.CovarianceSeries` has no S1 + S2 fusion mode: PASTIS-R keeps
+   ``s2_dates`` only (see the guide page "Covariance series"). This module is kept to
+   reproduce earlier results.
 """
 
 import ast

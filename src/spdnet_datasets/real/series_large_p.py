@@ -19,7 +19,7 @@ derogation: Ledoit-Wolf shrinkage keeps the tokens SPD, but they are poorly cond
 
 .. note::
    :class:`spdnet_datasets.series.CovarianceSeries` now builds these series on top of the main
-   loaders (their samples, splits and groups) for the R23 large-p series (``CovarianceSeries("ntu120", "window_p45")``, ``"esc50"`` / ``"gtzan"`` mode ``"temporal_mel64"``, ``"mvdoppler"`` mode ``"temporal_w64"``). See the guide page
+   loaders (their samples, splits and groups) for the R23 large-p series of NTU with 15 joints (``CovarianceSeries("ntu120", "window_p45")``) and of the hyperspectral band windows (``"spectral_w48"`` ...); the 64 log-mel audio, 64-channel MVDoppler and 25-joint NTU series stay here only. See the guide page
    "Covariance series". This module is kept to reproduce earlier results.
 """
 

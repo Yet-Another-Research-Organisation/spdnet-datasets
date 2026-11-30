@@ -18,7 +18,7 @@ fitted on the training sequences only (``split == 0``) and applied to every spli
 
 .. note::
    :class:`spdnet_datasets.series.CovarianceSeries` now builds these series on top of the main
-   loaders (their samples, splits and groups) for every builder of this module (``CovarianceSeries("ntu120", "joint" | "frame" | "part" | "jointcov" | "axis")``). See the guide page
+   loaders (their samples, splits and groups) for the ``part`` and ``axis`` builders (``CovarianceSeries("ntu120", "part" | "axis")``); the joint, frame and joint-covariance series stay here only. See the guide page
    "Covariance series". This module is kept to reproduce earlier results.
 """
 

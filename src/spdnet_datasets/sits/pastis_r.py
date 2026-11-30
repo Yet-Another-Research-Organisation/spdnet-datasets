@@ -936,8 +936,8 @@ class PastisRDataset(BaseDataset):
     def s1s2_periods(self, i, n_periods=12):
         """Parcel ``i`` as ``(n_periods, n, 14)``: per pixel, median over each of ``n_periods``
         equal periods of the 10 S2 bands and of (VV, VH) in dB of S1A and S1D; a period without
-        an acquisition of one sensor is NaN (masked token). Source of the ``s1s2_fusion``
-        series (former ``real.series_pastis_fusion``)."""
+        an acquisition of one sensor is NaN (masked token). Source of the S1 + S2 fusion
+        series of ``real.series_pastis_fusion``."""
         row = self.meta.iloc[i]
         ids = np.load(self._files_dir() / "ANNOTATIONS" / f"ParcelIDs_{int(row['patch'])}.npy")
         cube = self._patch_series("s1s2", int(row["patch"]), n_periods)

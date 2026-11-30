@@ -9,7 +9,12 @@ from spdnet_datasets.core.normalize import geometric_scale
 from spdnet_datasets.manager import DatasetManager
 from spdnet_datasets.series import CovarianceSeries, collate_series
 from spdnet_datasets.series import dataset as series_dataset
-from spdnet_datasets.series.modes import SERIES_MODES, _spectrogram_modes
+from spdnet_datasets.series.modes import (
+    SERIES_MODES,
+    SeriesMode,
+    _spectral,
+    _spectrogram_modes,
+)
 
 N, T, P = 12, 60, 4
 
@@ -122,9 +127,13 @@ def test_cache_is_replayed(fake, tmp_path, monkeypatch):
     assert calls == [1, 1]
 
 
-def test_overridden_parameters_and_modes(fake):
+def test_overridden_parameters_and_modes(fake, monkeypatch):
     s = fake(window=30, step=30)
     assert s.describe()["S"] == 2
+    monkeypatch.setitem(SERIES_MODES["fake_series"], "spectral", SeriesMode(
+        "spectral", _spectral, ("T", "F"),
+        {"band_window": 2, "band_step": 2, "n_windows": None, "cover": True},
+        "band windows", (T, P)))
     s = fake(mode="spectral", band_window=2, band_step=1)
     (tokens, _), _ = s[0]
     assert tokens.shape == (3, 2, 2)
@@ -175,7 +184,7 @@ def test_loader_checks(fake, monkeypatch):
     monkeypatch.setitem(SERIES_MODES, "fake_series", _spectrogram_modes(
         (T, P), window=20, step=10, n_channels=None, loader_spectral={"features": "logmel"}))
     with pytest.raises(ValueError, match="features='logmel'"):
-        fake(loader, mode="spectral")
+        fake(loader, mode="spectro_temporal")
 
 
 def test_build_from_name(fake, monkeypatch):
@@ -209,3 +218,74 @@ def test_fractional_windows_follow_the_object_size():
     assert tok.axis_windows(21, 0.5, 0.5) == [(0, 11), (10, 21)]
     obs, _ = tok.spatial(np.zeros((20, 16, 3)), (0.5, 0.5), (0.5, 0.5))
     assert len(obs) == 4 and obs[0].shape == (80, 3)
+
+
+def test_allowed_loader_settings(fake, monkeypatch):
+    from dataclasses import replace
+
+    base = _spectrogram_modes((T, P), window=20, step=10, n_channels=None)["temporal"]
+    monkeypatch.setitem(SERIES_MODES, "fake_series", {
+        "temporal": replace(base, allowed={"task": ("coarse",)})})
+    with pytest.raises(ValueError, match=r"fake_series/temporal is only defined for task in "
+                                         r"\('coarse',\), got 'fine'.*single covariances"):
+        fake()
+    loader = FakeLoader()
+    loader.task = "coarse"
+    assert len(fake(loader)) == N
+    # a dotted path reads attributes of attributes (the MOABB dataset object's code)
+    monkeypatch.setitem(SERIES_MODES, "fake_series", {
+        "temporal": replace(base, allowed={"source.code": ("A",)})})
+    loader.source = type("Source", (), {"code": "B"})()
+    with pytest.raises(ValueError, match=r"source\.code in \('A',\), got 'B'"):
+        fake(loader)
+    loader.source.code = "A"
+    assert len(fake(loader)) == N
+    # loader_kwargs cannot lift a restriction, and the refused loader is never built
+    monkeypatch.setitem(SERIES_MODES, "fake_series", {
+        "temporal": replace(base, allowed={"task": ("coarse",)})})
+
+    def boom(**kw):
+        raise AssertionError("built")
+
+    monkeypatch.setitem(DatasetManager.DATASETS, "fake_series", boom)
+    with pytest.raises(ValueError, match="got 'regression'"):
+        fake("fake_series", loader_kwargs={"task": "regression"})
+
+
+def test_small_n_mode_warns_once(fake, monkeypatch):
+    import warnings
+
+    base = _spectrogram_modes((T, P), window=6, step=6, n_channels=None)["temporal"]
+    from dataclasses import replace
+
+    monkeypatch.setitem(SERIES_MODES, "fake_series", {
+        "temporal": replace(base, allow_small_n=True, estimator="ledoit_wolf")})
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        s = fake()
+    small = [w for w in caught if issubclass(w.category, UserWarning)
+             and "n_t / p = 1.50 < 2" in str(w.message)]
+    assert len(small) == 1 and "Ledoit-Wolf" in str(small[0].message)
+    assert s.estimator == "ledoit_wolf"
+    with warnings.catch_warnings():  # enough observations: no warning
+        warnings.simplefilter("error")
+        fake(window=20, step=10)
+
+
+def test_ntu_window_p45_warns_about_small_n(fake, monkeypatch):
+    from dataclasses import replace
+
+    mode = SERIES_MODES["ntu120"]["window_p45"]
+    assert mode.allow_small_n
+    monkeypatch.setitem(SERIES_MODES, "fake_series",
+                        {"window_p45": replace(mode, loader_defaults={})})
+
+    class Skeletons(FakeLoader):
+        def structured_raw(self, i):
+            return np.random.default_rng(i).standard_normal((76, 25, 3))
+
+    monkeypatch.setitem(DatasetManager.DATASETS, "fake_series", Skeletons)
+    with pytest.warns(UserWarning, match=r"n_t / p = 0\.42 < 2.*Ledoit-Wolf") as caught:
+        s = fake(Skeletons())
+    assert sum("n_t / p" in str(w.message) for w in caught) == 1
+    assert s.describe()["p"] == 45 and s.describe()["S"] == 8

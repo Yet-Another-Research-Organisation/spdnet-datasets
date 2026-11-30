@@ -24,7 +24,8 @@ import numpy as np
 
 from . import tokenizers as tok
 
-__all__ = ["FAMILIES", "SERIES_MODES", "SeriesMode", "get_mode"]
+__all__ = ["FAMILIES", "SERIES_MODES", "SeriesMode", "format_overlap", "get_mode",
+           "window_overlap"]
 
 FAMILIES = ("temporal", "vision")
 
@@ -87,6 +88,12 @@ class SeriesMode:
         Tokenizer parameters read from the wrapped loader (attribute of the same name, e.g.
         the sampling rate ``sfreq``) unless passed explicitly; their ``defaults`` are typical
         values, used by the documentation only.
+    allowed : dict
+        Loader settings the mode is restricted to, ``{attribute: allowed values}``; the
+        attribute may be a dotted path (``"dataset.code"`` for a MOABB dataset object).
+        Checked against the loader built by name (before it is built) and against a loader
+        instance; another value raises ``ValueError`` (the loader itself still gives its
+        single covariances).
     """
 
     name: str
@@ -106,6 +113,7 @@ class SeriesMode:
     min_n_over_p: float = 2.0
     min_tokens: int = 1
     from_loader: tuple = ()
+    allowed: dict = field(default_factory=dict)
 
     def __post_init__(self):
         if self.family not in FAMILIES:
@@ -130,6 +138,41 @@ class SeriesMode:
             x = self.prepare(x)
         obs, _ = self.tokenize(x, **self.resolve(**params))
         return len(obs), obs[0].shape[1], min(len(o) for o in obs)
+
+    def overlap(self, shape=None, **params):
+        """Overlap of consecutive token windows along each cut axis, ``{axis: fraction}``.
+
+        Computed from the token positions of a sample of ``shape`` (default
+        ``example_shape``) with the default parameters updated by ``params``: along each axis
+        cut into several windows, the median over consecutive distinct windows of the shared
+        length divided by the window length (``0.5`` for a window of 86 frames with a step of
+        43; ``0.0`` for band windows whose step equals their width). Axes that are not cut,
+        or cut into sets of indices (NTU body parts), are left out.
+        """
+        x = np.zeros(shape or self.example_shape, dtype=np.float32)
+        if self.prepare is not None:
+            x = self.prepare(x)
+        _, pos = self.tokenize(x, **self.resolve(**params))
+        return window_overlap(pos, self.axes)
+
+
+def window_overlap(positions, axes):
+    """``{axis: overlap}`` of token ``positions`` (see :meth:`SeriesMode.overlap`)."""
+    out = {}
+    for k, axis in enumerate(axes):
+        spans = sorted({tuple(p[k]) for p in positions
+                        if k < len(p) and not isinstance(p[k], list)})
+        if len(spans) < 2:
+            continue
+        shared = [max(0, b0 - a1) / max(b0 - a0, 1)
+                  for (a0, b0), (a1, _) in zip(spans[:-1], spans[1:], strict=True)]
+        out[axis] = float(np.median(shared))
+    return out
+
+
+def format_overlap(overlap):
+    """``"T 50 %, F 0 %"`` for ``{"T": 0.5, "F": 0.0}``; ``"--"`` when no axis is cut."""
+    return ", ".join(f"{axis} {100 * v:.0f} %" for axis, v in overlap.items()) or "--"
 
 
 # ---------------------------------------------------------------------------
@@ -164,34 +207,32 @@ def _spatio_spectral(x, *, window, step=None, n_windows=None, band_window, band_
 # Families of datasets
 
 
-def _spectrogram_modes(shape, *, window=None, step=None, n_windows=None, n_channels,
-                       band_step=8, loader_spectral=None, estimator="scm", unit="frames",
-                       cover=True):
+def _overlap_text(window, step):
+    """``"50 % overlap"`` for a window and its step (``"no overlap"`` when they are equal)."""
+    share = 1 - step / window
+    return "no overlap" if share <= 0 else f"{100 * share:.0f} % overlap"
+
+
+def _spectrogram_modes(shape, *, window, step, n_channels, loader_spectral=None,
+                       estimator="scm", unit="frames", cover=True):
     """Modes of a (T, F) sample: audio frames x MFCC / log-mel, micro-Doppler time x bins."""
     loader_spectral = loader_spectral or {}
-    spectral_shape = (shape[0], 64) if loader_spectral else shape
-    cut = (f"{n_windows} windows of {window} {unit}" if n_windows
-           else f"window of {window} {unit} (step {step}"
+    mel_shape = (shape[0], 64) if loader_spectral else shape
+    cut = (f"window of {window} {unit} (step {step}, {_overlap_text(window, step)}"
            + (", end not padded)" if not cover else ")"))
     return {
         "temporal": SeriesMode(
             "temporal", _temporal, ("T", "F"),
-            {"window": window, "step": step, "n_windows": n_windows, "n_channels": n_channels,
+            {"window": window, "step": step, "n_windows": None, "n_channels": n_channels,
              "cover": cover},
             f"{cut}; variables = the F channels"
             + (f" pooled into {n_channels}" if n_channels else ""), shape,
             family="temporal", estimator=estimator),
-        "spectral": SeriesMode(
-            "spectral", _spectral, ("T", "F"),
-            {"band_window": 16, "band_step": band_step, "n_windows": None, "cover": True},
-            f"sub-band of 16 channels (step {band_step}) over the whole recording; "
-            f"observations = every {unit[:-1]}", spectral_shape, family="vision",
-            estimator=estimator, loader_defaults=loader_spectral),
         "spectro_temporal": SeriesMode(
             "spectro_temporal", _spectro_temporal, ("T", "F"),
             {"n_windows": 4, "window": None, "band_window": 16, "band_step": 16},
-            "4 time windows (50 % overlap) x sub-bands of 16 channels, time-major",
-            spectral_shape, family="temporal", estimator=estimator,
+            "4 time windows (50 % overlap in time) x sub-bands of 16 channels (no overlap "
+            "between bands), time-major", mel_shape, family="temporal", estimator=estimator,
             loader_defaults=loader_spectral),
     }
 
@@ -242,26 +283,18 @@ def _large_p_spectral(modes, windows):
 _AUDIO_LOGMEL = {"features": "logmel"}
 
 
-def _audio_modes(shape, window, step):
-    modes = _spectrogram_modes(shape, window=window, step=step, n_channels=None,
-                               loader_spectral=_AUDIO_LOGMEL)
-    modes["temporal_mel64"] = _variant(
-        modes["temporal"], "temporal_mel64",
-        f"R23 large p: window of {window} frames (step {step}), 64 log-mel bands",
-        example_shape=(shape[0], 64), loader_defaults=_AUDIO_LOGMEL, estimator="ledoit_wolf",
-        allow_small_n=2 * 64 > window)
-    return modes
-
-
 def _dopnet_bands(ds, i):
     """Dop-NET source: 128 central Doppler bins in 16 bands (``real.series.dopnet_series``)."""
     return ds.doppler_bands(i)
 
 
 SERIES_MODES = {
-    # audio: frames x 20 MFCC (temporal) or x 64 log-mel bands (other modes); 1 s / 3 s windows
-    "esc50": _audio_modes((427, 20), 86, 43),
-    "gtzan": _audio_modes((2584, 20), 258, 129),
+    # audio: frames x 20 MFCC (temporal) or x 64 log-mel bands (spectro_temporal); windows of
+    # 1 s / 3 s
+    "esc50": _spectrogram_modes((427, 20), window=86, step=43, n_channels=None,
+                                loader_spectral=_AUDIO_LOGMEL),
+    "gtzan": _spectrogram_modes((2584, 20), window=258, step=129, n_channels=None,
+                                loader_spectral=_AUDIO_LOGMEL),
     # BirdSet: 5 s excerpt centred on the first detected event (loader crop_s=5), as the
     # atlas and real.series_audio.birdset_series; whole recordings last up to minutes
     "birdset_xcm": {name: replace(mode, loader_defaults={**mode.loader_defaults, "crop_s": 5})
@@ -273,7 +306,7 @@ SERIES_MODES = {
     # of 200 columns, Ledoit-Wolf
     "ci4r": _spectrogram_modes((1475, 64), window=200, step=100, n_channels=16,
                                estimator="ledoit_wolf", unit="columns", cover=False),
-    "mvdoppler": _spectrogram_modes((256, 64), window=64, step=32, n_channels=16, band_step=16),
+    "mvdoppler": _spectrogram_modes((256, 64), window=64, step=32, n_channels=16),
     "dopnet": _spectrogram_modes((180, 48), window=48, step=24, n_channels=16, cover=False),
     # hyperspectral patches: H x W x bands of the loader
     "gsoff": _patch_modes((15, 15, 63), window=(8, 8), step=(4, 4), n_channels=16, half=(8, 8)),
@@ -291,17 +324,12 @@ SERIES_MODES = {
 
 # Dop-NET temporal (real.series.dopnet_series): log power of the 128 central bins in 16 bands,
 # read again from the .mat files; windows of 48 frames, step 24; identity padding
-# (collate_series). The other modes cut the 48 energy-band channels of the loader.
+# (collate_series). spectro_temporal cuts the 48 energy-band channels of the loader.
 SERIES_MODES["dopnet"]["temporal"] = _variant(
     SERIES_MODES["dopnet"]["temporal"], "temporal",
-    "window of 48 frames (step 24); variables = the 128 central Doppler bins in 16 bands",
+    "window of 48 frames (step 24, 50 % overlap, end not padded); variables = the 128 central "
+    "Doppler bins in 16 bands",
     defaults={"n_channels": None}, source=_dopnet_bands, example_shape=(180, 16))
-
-# MVDoppler, R23 large p: the 64 channels (2 views x 32 bins) without pooling, Ledoit-Wolf
-SERIES_MODES["mvdoppler"]["temporal_w64"] = _variant(
-    SERIES_MODES["mvdoppler"]["temporal"], "temporal_w64",
-    "R23 large p: window of 64 frames (step 32), the 64 channels (2 views x 32 bins)",
-    defaults={"n_channels": None}, estimator="ledoit_wolf", allow_small_n=True)
 
 # HyperLeaf: whole image 48 x 352 x 204, user example first (6 spatial x 4 band windows)
 _HYPERLEAF = (48, 352, 204)
@@ -327,8 +355,9 @@ SERIES_MODES["hyperleaf"] = _large_p_spectral({
 
 
 # ---------------------------------------------------------------------------
-# Skeletons (NTU RGB+D 120; HDM05 has no raw trajectories): sample = (T, 25, 3) camera
-# coordinates of body 0. Parameters of real/series_ntu.py and real/series_large_p.py.
+# Skeletons (NTU RGB+D 120): sample = (T, 25, 3) camera coordinates of body 0. Parameters of
+# real/series_ntu.py and real/series_large_p.py. HDM05 has no series mode: its copies hold
+# covariances only, no raw trajectories.
 
 from ..real.series_large_p import NTU_JOINTS_15  # noqa: E402
 from ..real.series_ntu import (  # noqa: E402
@@ -338,17 +367,6 @@ from ..real.series_ntu import (  # noqa: E402
     body_frame,
 )
 
-NTU_PARTS_15 = {"trunk": (0, 1, 20, 2, 3), "left arm": (4, 5, 6, 7, 21),
-                "right arm": (8, 9, 10, 11, 23), "left leg": (0, 12, 13, 14, 15),
-                "right leg": (0, 16, 17, 18, 19)}
-"""Five body parts of five joints (p = 15 each; the root joint is shared by the trunk and the
-legs, the thumbs are left out), camera coordinates: tokens of the ``part_temporal`` mode."""
-
-
-def _root_centred(x):
-    """(T, 25, 3) -> (T, 24, 3): root joint subtracted, then dropped (``ntu_skeletons``)."""
-    return (x - x[:, :1])[:, 1:]
-
 
 def _root_centred_25(x):
     return x - x[:, :1]
@@ -356,25 +374,6 @@ def _root_centred_25(x):
 
 def _body_frame_16(x):
     return body_frame(x - x[:, :1])[:, list(NTU_JOINTS_16)]
-
-
-def _centred_16(x):
-    return (x - x[:, :1])[:, list(NTU_JOINTS_16)]
-
-
-def _joints(x, *, joints=None):
-    """One token per joint: its trajectory over every frame, p = 3."""
-    joints = list(joints) if joints is not None else range(x.shape[1])
-    return ([x[:, j] for j in joints],
-            [[(0, len(x)), (j, j + 1), (0, x.shape[2])] for j in joints])
-
-
-def _frames(x, *, n_windows=12):
-    """``n_windows`` equal consecutive windows; observations = every joint of every frame."""
-    edges = np.linspace(0, len(x), n_windows + 1).round().astype(int)
-    obs = [x[a:b].reshape(-1, x.shape[-1]) for a, b in zip(edges[:-1], edges[1:], strict=True)]
-    return obs, [[(a, b), (0, x.shape[1]), (0, 3)]
-                 for a, b in zip(edges[:-1], edges[1:], strict=True)]
 
 
 def _width_windows(T, width, n_windows, minimum=4):
@@ -398,17 +397,6 @@ def _parts_in_windows(x, *, parts, width=1 / 3, n_windows=6, min_window=None):
     return obs, pos
 
 
-def _joint_covariance(x, *, width=1 / 3, n_windows=6):
-    """Covariance between joints over a window: the 3 axes are 3 observations of the
-    J-dimensional variable, window mean removed per joint and axis (n = 3 x frames)."""
-    obs, pos = [], []
-    for a, b in _width_windows(len(x), width, n_windows):
-        v = x[a:b] - x[a:b].mean(0)
-        obs.append(v.transpose(0, 2, 1).reshape(-1, x.shape[1]))
-        pos.append([(a, b), (0, x.shape[1]), (0, 3)])
-    return obs, pos
-
-
 def _axis_covariance(x, *, width=1 / 3, n_windows=4):
     """Per window and per body axis (lateral, vertical, sagittal): covariance between joints."""
     obs, pos = [], []
@@ -429,63 +417,30 @@ def _windows_all_joints(x, *, joints=None, n_windows=8):
     return obs, [[p[0], J, (0, 3)] for p in pos]
 
 
-def _skeleton_modes(shape, *, ntu=True):
-    modes = {
-        "joint": SeriesMode(
-            "joint", _joints, ("T", "J", "C"), {"joints": None},
-            "one token per joint (root-centred, root dropped): its 3 coordinates over every "
-            "frame", shape, prepare=_root_centred),
-        "frame": SeriesMode(
-            "frame", _frames, ("T", "J", "C"), {"n_windows": 12},
-            "12 equal consecutive windows; observations = every joint of every frame, p = 3",
-            shape, family="temporal", prepare=_root_centred),
-        "window": SeriesMode(
-            "window", _windows_all_joints, ("T", "J", "C"),
-            {"joints": None, "n_windows": 8},
-            f"R23 large p: 8 windows of a quarter of the sequence, the {3 * shape[1]} camera "
-            "coordinates (n_t < 2p, Ledoit-Wolf)", shape, family="temporal",
-            estimator="ledoit_wolf", allow_small_n=True),
-    }
-    if not ntu:
-        return modes
-    modes.update({
-        "part": SeriesMode(
-            "part", _parts_in_windows, ("T", "J", "C"),
-            {"parts": NTU_PARTS, "width": 1 / 3, "n_windows": 6, "min_window": None},
-            "6 windows of a third of the sequence (at least 2p = 24 frames) x 5 body parts of "
-            "4 joints (p = 12), root-centred and standardised coordinates, window-major", shape,
-            family="temporal", estimator="ledoit_wolf", prepare=_root_centred_25,
-            standardize="element"),
-        "jointcov": SeriesMode(
-            "jointcov", _joint_covariance, ("T", "J", "C"),
-            {"width": 1 / 3, "n_windows": 6},
-            "6 windows of a third of the sequence; covariance between 16 joints, the 3 axes as "
-            "observations (n = 3 x frames)", shape, family="temporal",
-            estimator="ledoit_wolf", prepare=_centred_16, standardize="element"),
+def _skeleton_modes(shape):
+    return {
         "axis": SeriesMode(
             "axis", _axis_covariance, ("T", "J", "C"),
             {"width": 1 / 3, "n_windows": 4},
-            "4 windows x 3 body axes (lateral, vertical, sagittal): covariance between 16 "
-            "joints in the body frame, window-major", shape, family="temporal",
-            estimator="ledoit_wolf", prepare=_body_frame_16, standardize="element"),
-        "part_temporal": SeriesMode(
-            "part_temporal", _parts_in_windows, ("T", "J", "C"),
-            {"parts": NTU_PARTS_15, "width": 0.4, "n_windows": 4, "min_window": None},
-            "4 windows of 40 % of the sequence (at least 2p = 30 frames) x 5 body parts of 5 "
-            "joints (p = 15), camera coordinates, window-major; a sequence shorter than 2p "
-            "frames gives masked tokens", shape,
-            family="temporal"),
+            "4 windows of a third of the sequence, evenly spread (about 34 % overlap) x 3 "
+            "body axes (lateral, vertical, sagittal): covariance between 16 joints in the body "
+            "frame, window-major", shape, family="temporal", estimator="ledoit_wolf",
+            prepare=_body_frame_16, standardize="element"),
         "window_p45": SeriesMode(
             "window_p45", _windows_all_joints, ("T", "J", "C"),
             {"joints": NTU_JOINTS_15, "n_windows": 8},
-            "R23 large p: 8 windows of a quarter of the sequence, 15 joints (p = 45, n_t < 2p, "
-            "Ledoit-Wolf)", shape, family="temporal", estimator="ledoit_wolf",
-            allow_small_n=True),
-    })
-    window = modes.pop("window")
-    modes["window_p75"] = replace(window, name="window_p75")
-    modes["window_p45"] = modes.pop("window_p45")
-    return modes
+            "R23 large p: 8 windows of a quarter of the sequence, evenly spread "
+            "(about 58 % overlap), 15 joints (p = 45, n_t < 2p, Ledoit-Wolf)", shape,
+            family="temporal", estimator="ledoit_wolf", allow_small_n=True),
+        "part": SeriesMode(
+            "part", _parts_in_windows, ("T", "J", "C"),
+            {"parts": NTU_PARTS, "width": 1 / 3, "n_windows": 6, "min_window": None},
+            "6 windows of a third of the sequence (at least 2p = 24 frames), evenly spread "
+            "(about 60 % overlap) x 5 body parts of 4 joints (p = 12), root-centred and "
+            "standardised coordinates, window-major", shape,
+            family="temporal", estimator="ledoit_wolf", prepare=_root_centred_25,
+            standardize="element"),
+    }
 
 
 # Sequences of real/series_ntu.py: actions A001-A010, at most 300 per class (median 76
@@ -496,8 +451,6 @@ SERIES_MODES["ntu120"] = {
     name: replace(mode, loader_defaults=_NTU_LONG if name == "axis" else _NTU_SELECTION,
                   example_shape=(123, 25, 3) if name == "axis" else mode.example_shape)
     for name, mode in _skeleton_modes((76, 25, 3)).items()}
-# HDM05: same generic modes on (T, 31, 3); the copies hold no trajectories (structured_raw raises)
-SERIES_MODES["hdm05"] = _skeleton_modes((251, 31, 3), ntu=False)
 
 # ---------------------------------------------------------------------------
 # PASTIS-R parcels: (dates or periods, pixels, variables)
@@ -507,29 +460,14 @@ def _pastis_s2(ds, i):
     return ds.s2_dates(i, 24)
 
 
-def _pastis_fusion(ds, i):
-    return ds.s1s2_periods(i, 12)
-
-
 SERIES_MODES["pastis_r"] = {
     "s2_dates": SeriesMode(
         "s2_dates", _temporal, ("T", "N", "B"),
         {"window": 1, "step": 1, "n_windows": None, "n_channels": None, "cover": False},
-        "one token per date of a 24-date calendar grid (nearest S2 acquisition of the tile): "
-        "covariance of the 10 bands over the parcel pixels", (24, 66, 10), family="temporal",
+        "one token per date of a 24-date calendar grid (nearest S2 acquisition of the tile, "
+        "no overlap): covariance of the 10 bands over the parcel pixels", (24, 66, 10),
+        family="temporal",
         estimator="ledoit_wolf", source=_pastis_s2),
-    "s2_months": SeriesMode(
-        "s2_months", _temporal, ("T", "N", "B"),
-        {"window": 2, "step": 2, "n_windows": None, "n_channels": None, "cover": False},
-        "12 periods of two consecutive grid dates (about a month): 10 bands over the pixels x "
-        "2 dates", (24, 66, 10), family="temporal", estimator="ledoit_wolf",
-        source=_pastis_s2),
-    "s1s2_fusion": SeriesMode(
-        "s1s2_fusion", _temporal, ("T", "N", "B"),
-        {"window": 1, "step": 1, "n_windows": None, "n_channels": None, "cover": False},
-        "12 equal periods, per-pixel median of the 10 S2 bands and (VV, VH) of S1A and S1D "
-        "(p = 14), standardised on the training parcels", (12, 66, 14), family="temporal",
-        estimator="ledoit_wolf", source=_pastis_fusion, standardize="last"),
 }
 
 # ---------------------------------------------------------------------------
@@ -588,8 +526,9 @@ SERIES_MODES["hyperpistachio"] = {
         "inner_windows", _inner_windows, ("H", "W", "B"),
         {"window": 32, "step": 16, "decimate": 6},
         "windows of 32 x 32 pixels (step 16) entirely inside the pistachio, one band in 6 "
-        "(p = 77): 20 to 71 tokens per nut (median 49)", (128, 128, 462),
-        loader_defaults={"unit": "pistachio"}),
+        "(p = 77): 20 to 71 tokens per nut (median 49); classification tasks only",
+        (128, 128, 462), loader_defaults={"unit": "pistachio"},
+        allowed={"task": ("coarse", "fine")}),
 }
 
 SERIES_MODES["deephsfruit"] = {
@@ -599,11 +538,6 @@ SERIES_MODES["deephsfruit"] = {
         "window of 16 bands (step 8, T = 27); observations = the fruit pixels",
         (180, 140, 224), drop_invalid=True,
         loader_defaults={"classification_mode": "ripeness"}),
-    "spatial": SeriesMode(
-        "spatial", _spatial, ("H", "W", "B"),
-        {"window": (0.5, 0.5), "step": (0.5, 0.5), "n_windows": None, "n_channels": 16},
-        "4 quadrants of the fruit box, the 224 bands pooled into 16", (180, 140, 224),
-        drop_invalid=True, loader_defaults={"classification_mode": "ripeness"}),
     "spatio_spectral": SeriesMode(
         "spatio_spectral", _spatio_spectral, ("H", "W", "B"),
         {"window": (0.5, 0.5), "step": (0.5, 0.5), "n_windows": None, "band_window": 32,
@@ -639,36 +573,26 @@ def _date_windows(x, *, window=12, step=6, cover=True):
     return obs, pos
 
 
-def _cpazmal_dates(ds, i):
-    return ds.date_stack(i)
-
-
 def _cpazmal_both(ds, i):
     return ds.date_stack(i, orbit="both")
 
 
 _CPAZMAL_BLOCKS = {"block": 12, "n_dates": 12, "min_pixels": 48}
 SERIES_MODES["cpazmal"] = {
-    "dates": SeriesMode(
-        "dates", _date_windows, ("T", "N", "P"), {"window": 12, "step": 6, "cover": True},
-        "windows of 12 dates (step 6) of the loader's orbit (30 descending dates: 4 windows); "
-        "variables = HH and HV amplitudes on the 12 dates (p = 24); observations = the pixels "
-        "of the 12 x 12 block valid on these dates", (30, 144, 2), family="temporal",
-        source=_cpazmal_dates, drop_invalid=True, loader_defaults=_CPAZMAL_BLOCKS),
     "dates_both": SeriesMode(
         "dates_both", _date_windows, ("T", "N", "P"), {"window": 6, "step": 3, "cover": True},
         "both orbits: the 21 ascending dates, each paired with a distinct descending date "
-        "(2 to 13 days apart, median 2); windows of 6 pairs (step 3); variables = HH and HV of "
-        "both orbits on the 6 pairs (p = 24); observations = the block pixels valid in both "
-        "orbits",
+        "(2 to 13 days apart, median 2); windows of 6 pairs (step 3, 50 % overlap); "
+        "variables = HH and HV of both orbits on the 6 pairs (p = 24); observations = the "
+        "block pixels valid in both orbits",
         (21, 144, 4), family="temporal", source=_cpazmal_both, drop_invalid=True,
         loader_defaults=_CPAZMAL_BLOCKS),
 }
 
 # ---------------------------------------------------------------------------
-# SAR patches with real variables (structured_raw of the loaders: log-amplitudes of the
-# channels, then the absolute derivatives of their mean along rows and columns), and MSTAR
-# with the region-covariance features of Tuzel et al. (2006). No complex covariance.
+# AIR-PolSAR-Seg cells with real variables (structured_raw of the loader: log-amplitudes of
+# the channels, then the absolute derivatives of their mean along rows and columns). No
+# complex covariance. S1SLC_CVDL, ATRNet-STAR and MSTAR have no series mode for now.
 
 _SAR_TEXTURE = ("variables = the log-amplitudes of the {c}, then |d/dx| and |d/dy| of their "
                 "mean (p = {p}), each standardised on the training patches")
@@ -683,49 +607,14 @@ def _sar_grid(n, size, shape, channels, loader_defaults):
         loader_defaults={"return_raw": True, **loader_defaults})}
 
 
-SERIES_MODES["s1slc_cvdl"] = _sar_grid(5, 20, (100, 100, 4), "2 polarisations (HH, HV)", {})
-SERIES_MODES["atrnet_star"] = _sar_grid(
-    4, 32, (128, 128, 6), "4 polarisations (HH, HV, VH, VV)",
-    {"representation": "Slant_Range", "slant_features": "amplitude"})
 SERIES_MODES["air_polsar_seg"] = _sar_grid(8, 64, (512, 512, 6),
                                            "4 polarisations (HH, HV, VH, VV)", {"cell": 512})
-SERIES_MODES["mstar"] = {"spatial": SeriesMode(
-    "spatial", _spatial, ("H", "W", "F"),
-    {"window": (32, 32), "step": (32, 32), "n_windows": None, "n_channels": None},
-    "4 x 4 windows of 32 x 32 pixels of the 128 x 128 chip, row-major; variables of Tuzel "
-    "et al.: x, y, amplitude I, |dI/dx|, |dI/dy|, |d2I/dx2|, |d2I/dy2|, cos and sin of the "
-    "phase (p = 9), each standardised on the training chips", (128, 128, 9),
-    standardize="last", loader_defaults={"return_raw": True, "source": "complex"})}
-
 # ---------------------------------------------------------------------------
 # EEG epochs (MOABBCovariances.structured_raw: (T, C)) and fMRI scans
-# (NilearnConnectomes.structured_raw: (T, regions)); no loader name: pass an instance.
-
-FILTER_BANK = tuple((f, f + 4) for f in range(4, 40, 4))
-"""Nine 4 Hz bands from 4-8 to 36-40 Hz (filter-bank CSP)."""
-
-
-def _filter_bank(x, *, bands=FILTER_BANK, sfreq=250.0, order=4, passband=None):
-    """One token per band: the epoch ``x`` (T, C) filtered by a zero-phase Butterworth
-    band-pass; observations = every time sample, variables = the C channels. ``passband``: the
-    band the epochs were already filtered to (the MOABB paradigm's ``filters``); a band outside
-    it gives a nearly empty token, with a warning."""
-    import warnings
-
-    from scipy.signal import butter, sosfiltfilt
-
-    if passband is not None and (min(b[0] for b in bands) < passband[0]
-                                 or max(b[1] for b in bands) > passband[1]):
-        warnings.warn(f"filter bank {bands[0][0]}-{bands[-1][1]} Hz outside the paradigm's "
-                      f"pass band {passband[0]:g}-{passband[1]:g} Hz: build the paradigm with "
-                      "fmin <= 4 and fmax >= 40 (e.g. LeftRightImagery(fmin=1, fmax=45))",
-                      UserWarning, stacklevel=2)
-    obs, pos = [], []
-    for lo, hi in bands:
-        sos = butter(order, (lo, hi), btype="bandpass", fs=sfreq, output="sos")
-        obs.append(sosfiltfilt(sos, np.asarray(x, dtype=np.float64), axis=0))
-        pos.append([(0, len(x)), (0, x.shape[1])])
-    return obs, pos
+# (NilearnConnectomes.structured_raw: (T, regions)); no loader name: pass an instance. One
+# sub-dataset each: MOABB Cho2017 (C = 64, epochs of 1 537 samples at 512 Hz) and nilearn
+# NKI enhanced (Destrieux, 148 regions, scans of 900 volumes); the other sub-datasets keep
+# their single covariances.
 
 
 def _p_windows(x, *, window=None, step=None, window_over_p=4.0, min_windows=None):
@@ -741,26 +630,21 @@ def _p_windows(x, *, window=None, step=None, window_over_p=4.0, min_windows=None
 
 
 SERIES_MODES["moabb"] = {
-    "filter_bank": SeriesMode(
-        "filter_bank", _filter_bank, ("T", "C"),
-        {"bands": FILTER_BANK, "sfreq": 250.0, "order": 4, "passband": None},
-        "9 bands of 4 Hz (4-8 to 36-40 Hz, Butterworth order 4, zero phase) over the whole "
-        "epoch; variables = the C channels (p = C), observations = every time sample",
-        (1001, 22), from_loader=("sfreq", "passband")),
     "temporal": SeriesMode(
         "temporal", _p_windows, ("T", "C"),
         {"window": None, "step": None, "window_over_p": 4.0, "min_windows": 4},
         "windows of 4C samples (50 % overlap), shrunk to give 4 windows when the epoch is "
-        "short, never below 2C; variables = the C channels", (1001, 22), family="temporal",
-        min_tokens=2),
+        "short, never below 2C; variables = the C channels; MOABB Cho2017 only", (1537, 64),
+        family="temporal", min_tokens=2, allowed={"dataset.code": ("Cho2017",)}),
 }
 SERIES_MODES["nilearn"] = {
     "temporal": SeriesMode(
         "temporal", _p_windows, ("T", "R"),
         {"window": None, "step": None, "window_over_p": 2.0, "min_windows": None},
         "dynamic connectivity: windows of 2p volumes (50 % overlap); variables = the p "
-        "regions; at least 3 windows", (168, 39), family="temporal", estimator="ledoit_wolf",
-        min_tokens=3),
+        "regions; at least 3 windows; nilearn NKI (Destrieux atlas) only, Ledoit-Wolf "
+        "(with the SCM every window is masked)", (900, 148), family="temporal",
+        estimator="ledoit_wolf", min_tokens=3, allowed={"dataset": ("nki",)}),
 }
 
 

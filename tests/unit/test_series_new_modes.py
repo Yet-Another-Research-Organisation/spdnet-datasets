@@ -6,13 +6,11 @@ import pytest
 from spdnet_datasets.manager import DatasetManager
 from spdnet_datasets.sar._common import log_amplitude, texture_features, tuzel_features
 from spdnet_datasets.sar.cpazmal import pair_dates
-from spdnet_datasets.series import CovarianceSeries
+from spdnet_datasets.series import CovarianceSeries, get_mode
 from spdnet_datasets.series import dataset as series_dataset
 from spdnet_datasets.series.modes import (
-    FILTER_BANK,
     SERIES_MODES,
     _date_windows,
-    _filter_bank,
     _p_windows,
 )
 
@@ -29,8 +27,9 @@ def test_date_windows_cover_the_calendar_channel_major():
 
 
 def test_cpazmal_modes_nominal_sizes():
-    assert SERIES_MODES["cpazmal"]["dates"].nominal() == (4, 24, 144)
+    assert list(SERIES_MODES["cpazmal"]) == ["dates_both"]  # both orbits: the default
     assert SERIES_MODES["cpazmal"]["dates_both"].nominal() == (6, 24, 144)
+    assert SERIES_MODES["cpazmal"]["dates_both"].overlap() == {"T": 0.5}
 
 
 def test_pair_dates_is_one_to_one_in_time_order():
@@ -74,26 +73,13 @@ def test_tuzel_features():
     np.testing.assert_allclose(f[..., 7:], np.broadcast_to([np.cos(0.3), np.sin(0.3)], (H, W, 2)))
 
 
-@pytest.mark.parametrize("name,shape", [("s1slc_cvdl", (5 * 5, 4)), ("atrnet_star", (16, 6)),
-                                        ("air_polsar_seg", (64, 6)), ("mstar", (16, 9))])
-def test_sar_grid_nominal(name, shape):
-    mode = SERIES_MODES[name]["spatial"]
+def test_sar_grid_nominal():
+    mode = SERIES_MODES["air_polsar_seg"]["spatial"]
     S, p, n_t = mode.nominal()
-    assert (S, p) == shape
+    assert (S, p) == (64, 6)
     side = mode.defaults["window"][0]
     assert n_t == side * side and mode.loader_defaults["return_raw"] is True
     assert mode.standardize == "last"
-
-
-def test_filter_bank_isolates_each_band():
-    assert len(FILTER_BANK) == 9 and FILTER_BANK[0] == (4, 8) and FILTER_BANK[-1] == (36, 40)
-    fs, t = 250.0, np.arange(1000) / 250.0
-    x = np.stack([np.sin(2 * np.pi * 10 * t), np.sin(2 * np.pi * 30 * t)], -1)
-    obs, _ = _filter_bank(x, sfreq=fs)
-    power = np.array([(o ** 2).mean(0) for o in obs])  # (bands, channels)
-    assert power[:, 0].argmax() == 1 and power[:, 1].argmax() == 6  # 8-12 and 28-32 Hz
-    with pytest.warns(UserWarning, match="pass band"):
-        _filter_bank(x, sfreq=fs, passband=(8.0, 32.0))
 
 
 def test_p_windows_rules():
@@ -111,14 +97,22 @@ def test_p_windows_rules():
     assert len(obs) == 6 and all(len(o) == 296 for o in obs)
 
 
+class _MOABBData:
+    """Stand-in for a MOABB dataset object: only its ``code`` is read."""
+
+    def __init__(self, code="Cho2017"):
+        self.code = code
+
+
 class _Epochs:
     """Fake adapter (named as the MOABB one) with a sampling rate and short epochs."""
 
     split, subset, task = None, None, "fine"
     classes = ["a", "b"]
 
-    def __init__(self, n_times=400, sfreq=100.0, passband=(1.0, 45.0)):
+    def __init__(self, n_times=400, sfreq=100.0, passband=(1.0, 45.0), code="Cho2017"):
         self.n_times, self.sfreq, self.passband = n_times, sfreq, passband
+        self.dataset = _MOABBData(code)
         self.labels = np.arange(8) % 2
         self.groups = np.repeat([0, 1], 4)
         idx = np.arange(8)
@@ -134,12 +128,10 @@ class _Epochs:
 _Epochs.__name__ = "MOABBCovariances"
 
 
-def test_adapter_instance_sfreq_and_too_short_epochs(tmp_path):
-    s = CovarianceSeries(_Epochs(), "filter_bank", cache_dir=tmp_path, verbose=False)
-    assert s.name == "moabb" and s.split == "recommended"
-    assert s.params["sfreq"] == 100.0 and s.params["passband"] == (1.0, 45.0)
-    assert s.describe()["S"] == 9 and s.describe()["p"] == 3
+def test_adapter_instance_and_too_short_epochs(tmp_path):
+    assert list(SERIES_MODES["moabb"]) == ["temporal"]
     s = CovarianceSeries(_Epochs(), "temporal", cache_dir=tmp_path, verbose=False)
+    assert s.name == "moabb" and s.split == "recommended"
     assert s.describe()["S"] == 66  # 4C = 12 samples, step 6, over 400 samples
     with pytest.raises(ValueError, match="too short"):  # a single window of 5 samples
         CovarianceSeries(_Epochs(n_times=5), "temporal", cache_dir=tmp_path, verbose=False,
@@ -151,6 +143,10 @@ def test_adapter_instance_sfreq_and_too_short_epochs(tmp_path):
 def test_nilearn_needs_three_windows(tmp_path):
     class Scans(_Epochs):
         short = ()
+
+        def __init__(self, **kw):
+            super().__init__(**kw)
+            self.dataset = "nki"
 
         def structured_raw(self, i):
             n = 12 if i in self.short else self.n_times
@@ -171,23 +167,26 @@ def test_nilearn_needs_three_windows(tmp_path):
 def test_source_key_covers_the_mode_loader_settings():
     class L:
         def __init__(self):
-            self.source, self.labels = "complex", np.zeros(2)
+            self.cell, self.labels = 512, np.zeros(2)
 
         def __len__(self):
             return 2
 
-    a = series_dataset._source_key(L(), SERIES_MODES["mstar"]["spatial"])
+    a = series_dataset._source_key(L(), SERIES_MODES["air_polsar_seg"]["spatial"])
     b = L()
-    b.source = "jpg"
-    assert a != series_dataset._source_key(b, SERIES_MODES["mstar"]["spatial"])
+    b.cell = 256
+    assert a != series_dataset._source_key(b, SERIES_MODES["air_polsar_seg"]["spatial"])
 
 
 def test_sar_modes_are_registered_loaders():
     from spdnet_datasets import sar  # noqa: F401  (registration)
 
-    for name in ("cpazmal", "s1slc_cvdl", "atrnet_star", "air_polsar_seg", "mstar"):
+    for name in ("cpazmal", "air_polsar_seg", "pol_insar_island"):
         assert name in DatasetManager.DATASETS and name in SERIES_MODES
-    assert "fusar_ship" not in SERIES_MODES  # no series for FUSAR-Ship (user decision)
+    # loaders without series (single covariances only): FUSAR-Ship by decision, the other SAR
+    # patch loaders excluded for now
+    for name in ("fusar_ship", "s1slc_cvdl", "atrnet_star", "mstar"):
+        assert name in DatasetManager.DATASETS and name not in SERIES_MODES
 
 
 def test_ntu_part_windows_last_at_least_2p_frames():
@@ -197,9 +196,6 @@ def test_ntu_part_windows_last_at_least_2p_frames():
     assert len(obs) == 30 and all(len(o) == 24 for o in obs)  # 6 windows of 2p = 24 frames
     obs, _ = part.tokenize(part.prepare(x), **{**part.defaults, "min_window": 4})
     assert all(len(o) == 13 for o in obs)  # the former windows: masked tokens (13 < 24)
-    pt = SERIES_MODES["ntu120"]["part_temporal"]
-    obs, _ = pt.tokenize(x, **pt.defaults)
-    assert len(obs) == 20 and all(len(o) == 30 for o in obs)
 
 
 def test_hyperleaf_band_windows_cover_every_band():
@@ -240,3 +236,88 @@ def test_pistachio_inner_windows_match_the_window_unit(tmp_path, monkeypatch):
     assert len(obs) == int(first.sum())
     np.testing.assert_allclose(np.cov(obs[0].T, bias=True),
                                win.covariances[int(np.flatnonzero(first)[0])], rtol=1e-4)
+
+
+# -- restrictions of a mode to some loader settings (SeriesMode.allowed) -------------------
+
+
+def test_moabb_series_only_for_cho2017(tmp_path):
+    assert SERIES_MODES["moabb"]["temporal"].allowed == {"dataset.code": ("Cho2017",)}
+    with pytest.raises(ValueError, match=r"dataset\.code in \('Cho2017',\), got 'BNCI2014-001'"
+                       r".*single covariances"):
+        CovarianceSeries(_Epochs(code="BNCI2014-001"), cache_dir=tmp_path, verbose=False)
+    epochs = _Epochs()
+    del epochs.dataset
+    with pytest.raises(ValueError, match="no such setting"):
+        CovarianceSeries(epochs, cache_dir=tmp_path, verbose=False)
+
+
+def test_nilearn_series_only_for_nki(tmp_path):
+    class Scans(_Epochs):
+        def structured_raw(self, i):
+            return np.random.default_rng(i).standard_normal((40, 5))
+
+    Scans.__name__ = "NilearnConnectomes"
+    scans = Scans()
+    scans.dataset = "adhd"
+    with pytest.raises(ValueError, match=r"nilearn/temporal is only defined for dataset in "
+                                         r"\('nki',\), got 'adhd'"):
+        CovarianceSeries(scans, cache_dir=tmp_path, verbose=False)
+    scans.dataset = "nki"
+    assert CovarianceSeries(scans, cache_dir=tmp_path, verbose=False).name == "nilearn"
+
+
+def test_pistachio_series_refuse_the_regression_task(tmp_path, monkeypatch):
+    built = []
+    monkeypatch.setitem(DatasetManager.DATASETS, "hyperpistachio",
+                        lambda **kw: built.append(kw))
+    mode = SERIES_MODES["hyperpistachio"]["inner_windows"]
+    assert mode.allowed == {"task": ("coarse", "fine")}
+    with pytest.raises(ValueError, match=r"task in \('coarse', 'fine'\), got 'regression'"):
+        series_dataset._build_loader("hyperpistachio", mode, {"task": "regression"})
+    assert built == []  # refused before the loader (and its cubes) is built
+    series_dataset._build_loader("hyperpistachio", mode, {"task": "fine"})
+    assert built and built[0]["task"] == "fine" and built[0]["unit"] == "pistachio"
+
+
+# -- registry contents and overlaps ---------------------------------------------------------
+
+REGISTRY = {
+    "esc50": ["temporal", "spectro_temporal"],
+    "gtzan": ["temporal", "spectro_temporal"],
+    "birdset_xcm": ["temporal", "spectro_temporal"],
+    "ci4r": ["temporal", "spectro_temporal"],
+    "mvdoppler": ["temporal", "spectro_temporal"],
+    "dopnet": ["temporal", "spectro_temporal"],
+    "gsoff": ["spectral", "spatial", "spatio_spectral"],
+    "chikusei": ["spectral", "spatial", "spatio_spectral"],
+    "uav": ["spectral", "spatial", "spatio_spectral", "spectral_w48", "spectral_w64"],
+    "kaggle_wheat": ["spectral", "spatial", "spatio_spectral", "spectral_w48",
+                     "spectral_w64"],
+    "placenta": ["spectral", "spatial", "spatio_spectral"],
+    "hyperleaf": ["spatio_spectral", "spatial", "spectral", "spectral_w48", "spectral_w64",
+                  "spectral_w96"],
+    "ntu120": ["axis", "window_p45", "part"],
+    "pastis_r": ["s2_dates"],
+    "rices90": ["spectral", "spatial", "spatio_spectral"],
+    "hyperpistachio": ["inner_windows"],
+    "deephsfruit": ["spectral", "spatio_spectral"],
+    "pol_insar_island": ["spatial"],
+    "cpazmal": ["dates_both"],
+    "air_polsar_seg": ["spatial"],
+    "moabb": ["temporal"],
+    "nilearn": ["temporal"],
+}
+
+
+def test_registry_contents():
+    """Datasets and modes kept (2026-11-30 review), in order: the first mode is the default."""
+    assert {name: list(modes) for name, modes in SERIES_MODES.items()} == REGISTRY
+    for name in ("hdm05", "s1slc_cvdl", "atrnet_star", "mstar"):
+        with pytest.raises(ValueError, match="No covariance-series mode"):
+            get_mode(name)
+
+
+def test_adapters_use_the_shape_of_their_single_sub_dataset():
+    assert SERIES_MODES["moabb"]["temporal"].nominal() == (12, 64, 256)  # Cho2017, C = 64
+    assert SERIES_MODES["nilearn"]["temporal"].nominal() == (6, 148, 296)  # NKI, Destrieux

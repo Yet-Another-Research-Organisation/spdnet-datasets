@@ -20,7 +20,7 @@ CASES = {  # family: (name, mode, data folder, loader arguments)
             {"max_samples_per_class": 5}),
     "hsi_image": ("hyperleaf", None, ("HYPERSPECTRAL", "HyperLeaf2024"),
                   {"max_samples_per_class": 3}),
-    "skeleton": ("ntu120", "frame", ("SKELETON", "NTU_RGBD_120"),
+    "skeleton": ("ntu120", "part", ("SKELETON", "NTU_RGBD_120"),
                  {"max_samples_per_class": 3}),
     "sits": ("pastis_r", None, ("SITS", "PASTIS-R"), {"max_samples_per_class": 2}),
     "sar": ("pol_insar_island", None, ("SAR", "Pol-InSAR-Island"),
@@ -54,7 +54,7 @@ def test_default_mode_on_real_data(family, tmp_path):
     assert again.cache_path == series.cache_path and again.scale == series.scale
 
 
-def test_hdm05_raises_a_clear_error(tmp_path):
-    skip_if_missing(dataset_dir("SKELETON", "HDM05"))
-    with pytest.raises(ValueError, match="covariances"):
+def test_hdm05_has_no_series_mode(tmp_path):
+    # HDM05 copies hold covariances only (no raw trajectories): no series mode
+    with pytest.raises(ValueError, match="No covariance-series mode for 'hdm05'"):
         CovarianceSeries("hdm05", loader_kwargs={"verbose": False}, cache_dir=tmp_path)

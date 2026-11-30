@@ -8,6 +8,7 @@ and caches the unscaled result under ``<cache_dir>/series/<name>/`` through
 """
 
 import json
+import warnings
 from pathlib import Path
 
 import numpy as np
@@ -24,7 +25,8 @@ __all__ = ["CovarianceSeries", "collate_series"]
 SUBSETS = (None, "train", "val", "test")
 LOADER_ESTIMATOR_FIXED = {"hdm05", "deephsfruit"}  # given covariances: no estimator choice
 # adapters built from objects (a MOABB dataset and paradigm, a nilearn fetcher): instances only
-ADAPTERS = {"MOABBCovariances": "moabb", "NilearnConnectomes": "nilearn"}
+ADAPTERS = {"MOABBCovariances": "moabb", "MOABBDataset": "moabb",
+            "NilearnConnectomes": "nilearn"}
 # loaders built by name store the samples their preprocessing drops for a global n < 2p (the
 # tokens have their own n_t): series_samples() then exposes them (silent or empty data stay out)
 RECOVER = {"esc50": {"min_frames": 1}, "gtzan": {"min_frames": 1},
@@ -58,15 +60,45 @@ def _build_loader(name, mode, loader_kwargs):
     base = {} if name in LOADER_ESTIMATOR_FIXED else {"estimator": "ledoit_wolf"}
     base.update(RECOVER.get(name, {}))
     kwargs = {**base, **mode.loader_defaults, **(loader_kwargs or {})}
+    for key in mode.allowed:  # before building: a refused loader is not built
+        if "." not in key and key in kwargs:
+            _check_allowed(name, mode, key, kwargs[key])
     if kwargs.get("subset") not in (None, "all"):
         raise ValueError("the wrapped loader must expose every sample: pass subset to "
                          "CovarianceSeries, not to the loader")
     return DatasetManager.DATASETS[name](**kwargs)
 
 
-def _check_loader(ds, mode, overridden=()):
+_MISSING = object()
+
+
+def _setting(ds, key, settings):
+    """Loader setting ``key`` (settings first, then attributes, class attributes included); a
+    dotted path is read attribute by attribute."""
+    if key in settings:
+        return settings[key]
+    value = ds
+    for part in key.split("."):
+        value = getattr(value, part, _MISSING)
+        if value is _MISSING:
+            break
+    return value
+
+
+def _check_allowed(name, mode, key, value):
+    allowed = mode.allowed[key]
+    if value is _MISSING or value not in allowed:
+        got = "no such setting" if value is _MISSING else repr(value)
+        raise ValueError(
+            f"{name}/{mode.name} is only defined for {key} in {allowed!r}, got {got}. The "
+            f"loader still gives its single covariances; it has no covariance-series mode "
+            "for this setting.")
+
+
+def _check_loader(ds, mode, overridden=(), name=None):
     """The loader instance must match the mode's loader settings (except those the user
-    overrode with ``loader_kwargs``) and expose every sample."""
+    overrode with ``loader_kwargs``), hold one of the values the mode is restricted to
+    (``mode.allowed``, never overridable) and expose every sample."""
     if getattr(ds, "subset", None) is not None:
         raise ValueError("the wrapped loader was built with subset="
                          f"{ds.subset!r}: build it with subset=None and pass subset to "
@@ -76,6 +108,8 @@ def _check_loader(ds, mode, overridden=()):
         if key not in overridden and key in settings and settings[key] != value:
             raise ValueError(f"mode {mode.name!r} needs a loader with {key}={value!r}, got "
                              f"{settings[key]!r}")
+    for key in mode.allowed:
+        _check_allowed(name or type(ds).__name__, mode, key, _setting(ds, key, settings))
 
 
 def _settings(ds):
@@ -207,7 +241,7 @@ class CovarianceSeries(Dataset):
             self.name = _registry_name(dataset)
             self.mode = get_mode(self.name, mode)
             self.loader = dataset
-        _check_loader(self.loader, self.mode, set(loader_kwargs or ()))
+        _check_loader(self.loader, self.mode, set(loader_kwargs or ()), self.name)
         self.n_loader = len(self.loader)  # samples with a p x p covariance in the loader
         if recover and callable(getattr(self.loader, "series_samples", None)):
             self.loader = self.loader.series_samples()
@@ -292,6 +326,12 @@ class CovarianceSeries(Dataset):
                 "short for these windows. Shorten the windows (never below 2p) or use another "
                 "mode.")
         n_t = int(np.median(sizes))
+        if n_t < self.mode.min_n_over_p * p and self.allow_small_n:
+            warnings.warn(
+                f"{self.name}/{self.mode.name}: tokens of {n_t} observations (median over "
+                f"{len(rows)} samples) for p = {p}, n_t / p = {n_t / p:.2f} < "
+                f"{self.mode.min_n_over_p:g}; the tokens are estimated with Ledoit-Wolf "
+                "(allow_small_n=True).", UserWarning, stacklevel=3)
         if n_t < self.mode.min_n_over_p * p and not self.allow_small_n:
             raise ValueError(
                 f"{self.name}/{self.mode.name} with {self.params}: tokens of {n_t} observations "

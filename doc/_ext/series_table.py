@@ -2,7 +2,8 @@
 
 The rows come from :data:`spdnet_datasets.series.SERIES_MODES`, so the tables cannot drift
 from the code. ``S``, ``p`` and ``n_t`` are those of a typical sample (the mode's
-``example_shape``, every observation valid)::
+``example_shape``, every observation valid); *Overlap* is the share of a token window
+shared with the next one, per cut axis (:meth:`~spdnet_datasets.series.SeriesMode.overlap`)::
 
     ```{series-table} esc50
     ```
@@ -42,9 +43,12 @@ def _defaults(mode):
 
 
 def _row(mode):
+    from spdnet_datasets.series.modes import format_overlap
+
     S, p, n_t = mode.nominal()
     ratio = f"{n_t / p:.1f}" + (" †" if mode.allow_small_n else "")
-    return [str(S), str(p), f"{n_t:,}".replace(",", "\u202f"), ratio, _defaults(mode)]
+    return [str(S), str(p), f"{n_t:,}".replace(",", "\u202f"), ratio,
+            format_overlap(mode.overlap()), _defaults(mode)]
 
 
 NOTE = ("† below 2: a documented derogation (R23 large p), Ledoit-Wolf and "
@@ -63,8 +67,8 @@ class SeriesTable(SphinxDirective):
         if self.arguments:
             name = self.arguments[0].strip()
             modes = list(SERIES_MODES[name].values())
-            lines += ["| Mode | Family | S | p | n_t | n_t / p | Defaults |",
-                      "|---|---|---|---|---|---|---|"]
+            lines += ["| Mode | Family | S | p | n_t | n_t / p | Overlap | Defaults |",
+                      "|---|---|---|---|---|---|---|---|"]
             for i, mode in enumerate(modes):
                 label = f"`{mode.name}`" + (" (default)" if i == 0 else "")
                 lines.append("| " + " | ".join([label, FAMILY[mode.family], *_row(mode)]) + " |")
@@ -77,8 +81,8 @@ class SeriesTable(SphinxDirective):
                           f"sample {shape}.", ""]
         else:
             family = self.options.get("family", "temporal")
-            lines += ["| Dataset | Mode | S | p | n_t | n_t / p | Defaults |",
-                      "|---|---|---|---|---|---|---|"]
+            lines += ["| Dataset | Mode | S | p | n_t | n_t / p | Overlap | Defaults |",
+                      "|---|---|---|---|---|---|---|---|"]
             for name, modes in SERIES_MODES.items():
                 for i, mode in enumerate(modes.values()):
                     if mode.family != family:

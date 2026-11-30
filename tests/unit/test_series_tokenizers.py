@@ -10,6 +10,7 @@ from spdnet_datasets.real.series import (
 )
 from spdnet_datasets.series import SERIES_MODES, get_mode
 from spdnet_datasets.series import tokenizers as tok
+from spdnet_datasets.series.modes import format_overlap, window_overlap
 
 
 def test_window_starts_cover_and_regular():
@@ -135,8 +136,6 @@ def test_modes_reproduce_the_former_series_builders():
     assert [get_mode("hyperleaf", f"spectral_w{p}").nominal()[0] for p in (48, 64, 96)] == [10, 9, 7]
     # R23 UAV w48 / w64 (100 bands, step 8 / 6) -> T = 7 / 7
     assert [get_mode("uav", f"spectral_w{p}").nominal()[0] for p in (48, 64)] == [7, 7]
-    assert get_mode("esc50", "temporal_mel64").allow_small_n
-    assert not get_mode("gtzan", "temporal_mel64").allow_small_n
     assert get_mode("dopnet").nominal() == (6, 16, 48)
     families = {m.family for modes in SERIES_MODES.values() for m in modes.values()}
     assert families == {"temporal", "vision"}
@@ -156,3 +155,41 @@ def test_get_mode_errors():
         get_mode("esc50", "nope")
     with pytest.raises(ValueError, match="no parameter"):
         get_mode("esc50").resolve(windw=3)
+
+
+def test_overlap_of_the_token_windows():
+    assert get_mode("esc50").overlap() == {"T": 0.5}  # 86 frames, step 43
+    assert get_mode("ci4r").overlap() == {"T": 0.5}
+    st = get_mode("gtzan", "spectro_temporal").overlap()
+    assert st == {"T": pytest.approx(0.5, abs=0.01), "F": 0.0}  # bands side by side
+    assert get_mode("pastis_r").overlap() == {"T": 0.0}
+    assert get_mode("hyperpistachio").overlap() == {"H": 0.5, "W": 0.5}
+    assert get_mode("placenta", "spatial").overlap() == {"H": 0.5, "W": 0.5}  # 12, step 6
+    assert get_mode("kaggle_wheat", "spectral_w48").overlap() == {"B": pytest.approx(1 - 8 / 48)}
+    axis = get_mode("ntu120").overlap()  # 4 windows of a third, evenly spread
+    assert list(axis) == ["T", "C"] and axis["C"] == 0.0 and 0.3 < axis["T"] < 0.4
+    assert get_mode("esc50").overlap(window=86, step=86) == {"T": 0.0}
+    # helper on positions: windows (0, 4), (2, 6), (4, 8) -> half shared; sets of joints skipped
+    pos = [[(a, a + 4), [0, 1]] for a in (0, 2, 4)]
+    assert window_overlap(pos, ("T", "J")) == {"T": 0.5}
+    assert format_overlap({"T": 0.5, "F": 0.0}) == "T 50 %, F 0 %"
+    assert format_overlap({}) == "--"
+
+
+def test_temporal_descriptions_state_the_overlap():
+    """Every time-series mode says its overlap in its description, as computed."""
+    import re
+
+    for name, modes in SERIES_MODES.items():
+        for mode in modes.values():
+            if mode.family != "temporal":
+                continue
+            ov = mode.overlap()
+            text = mode.description
+            stated = [int(v) for v in re.findall(r"(\d+) % overlap", text)]
+            if "no overlap" in text and "between bands" not in text:
+                stated.append(0)
+            assert stated, (name, mode.name, text)
+            assert abs(stated[0] - 100 * ov["T"]) <= 2, (name, mode.name, stated, ov)
+            if "F" in ov:  # spectro_temporal: bands side by side
+                assert ov["F"] == 0.0 and "no overlap between bands" in text
