@@ -613,7 +613,7 @@ SERIES_MODES["air_polsar_seg"] = _sar_grid(8, 64, (512, 512, 6),
 # EEG epochs (MOABBCovariances.structured_raw: (T, C)) and fMRI scans
 # (NilearnConnectomes.structured_raw: (T, regions)); no loader name: pass an instance. One
 # sub-dataset each: MOABB Cho2017 (C = 64, epochs of 1 537 samples at 512 Hz) and nilearn
-# NKI enhanced (Destrieux, 148 regions, scans of 900 volumes); the other sub-datasets keep
+# NKI enhanced (Destrieux, 148 regions, scans of 895 volumes); the other sub-datasets keep
 # their single covariances.
 
 
@@ -643,7 +643,7 @@ SERIES_MODES["nilearn"] = {
         {"window": None, "step": None, "window_over_p": 2.0, "min_windows": None},
         "dynamic connectivity: windows of 2p volumes (50 % overlap); variables = the p "
         "regions; at least 3 windows; nilearn NKI (Destrieux atlas) only, Ledoit-Wolf "
-        "(with the SCM every window is masked)", (900, 148), family="temporal",
+        "(with the SCM every window is masked)", (895, 148), family="temporal",
         estimator="ledoit_wolf", min_tokens=3, allowed={"dataset": ("nki",)}),
 }
 
