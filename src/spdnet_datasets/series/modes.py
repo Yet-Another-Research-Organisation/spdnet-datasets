@@ -294,6 +294,27 @@ def _dopnet_bands(ds, i):
     return ds.doppler_bands(i)
 
 
+# BirdSet: 15 s excerpt centred on the first detected event (loader crop_s=15, 934 frames);
+# whole recordings last up to minutes. Ledoit-Wolf: the log-mel floor at -80 dB makes the SCM
+# of 18 % of the spectro_temporal tokens singular. A fixed time window (not n_windows) keeps
+# the windows of the short recordings (23 % last less than 15 s) as long as the others; such
+# recordings give fewer tokens, padded with masked tokens by collate_series.
+_BIRDSET = _spectrogram_modes((934, 20), window=124, step=62, n_channels=None,
+                              loader_spectral=_AUDIO_LOGMEL, estimator="ledoit_wolf",
+                              cover=False)
+_BIRDSET["temporal"] = replace(
+    _BIRDSET["temporal"],
+    description="15 s excerpt: windows of 124 frames = 2 s (step 62, 50 % overlap, end not "
+                "padded); variables = the 20 MFCC")
+_BIRDSET["spectro_temporal"] = _variant(
+    _BIRDSET["spectro_temporal"], "spectro_temporal",
+    "15 s excerpt: time windows of 208 frames (step 104, 50 % overlap, the last one flush "
+    "with the end: 8 windows) x 4 sub-bands of 16 log-mel bands (no overlap between bands), "
+    "time-major", defaults={"n_windows": None, "window": 208, "step": 104},
+    example_shape=(934, 64))
+_BIRDSET = {name: replace(mode, loader_defaults={**mode.loader_defaults, "crop_s": 15})
+            for name, mode in _BIRDSET.items()}
+
 SERIES_MODES = {
     # audio: frames x 20 MFCC (temporal) or x 64 log-mel bands (spectro_temporal); windows of
     # 1 s / 3 s
@@ -301,6 +322,7 @@ SERIES_MODES = {
                                 loader_spectral=_AUDIO_LOGMEL),
     "gtzan": _spectrogram_modes((2584, 20), window=258, step=129, n_channels=None,
                                 loader_spectral=_AUDIO_LOGMEL),
+    "birdset_xcm": _BIRDSET,  # 15 s excerpt, see above
     # micro-Doppler: time x Doppler bins of the loader
     # CI4R (real.series.ci4r_series): central half of the Doppler axis in 16 bands, 13 windows
     # of 200 columns, Ledoit-Wolf
@@ -321,28 +343,6 @@ SERIES_MODES = {
     "placenta": _patch_modes((24, 24, 37), band_window=8, band_step=4, window=(12, 12),
                              step=(6, 6), n_channels=None, half=(12, 12), band_window_ss=8),
 }
-
-# BirdSet: 15 s excerpt centred on the first detected event (loader crop_s=15, 934 frames);
-# whole recordings last up to minutes. Ledoit-Wolf: the log-mel floor at -80 dB makes the SCM
-# of 18 % of the spectro_temporal tokens singular. A fixed time window (not n_windows) keeps
-# the windows of the short recordings (23 % last less than 15 s) as long as the others; such
-# recordings give fewer tokens, padded with masked tokens by collate_series.
-_BIRDSET = _spectrogram_modes((934, 20), window=124, step=62, n_channels=None,
-                              loader_spectral=_AUDIO_LOGMEL, estimator="ledoit_wolf",
-                              cover=False)
-_BIRDSET["temporal"] = replace(
-    _BIRDSET["temporal"],
-    description="15 s excerpt: windows of 124 frames = 2 s (step 62, 50 % overlap, end not "
-                "padded); variables = the 20 MFCC")
-_BIRDSET["spectro_temporal"] = _variant(
-    _BIRDSET["spectro_temporal"], "spectro_temporal",
-    "15 s excerpt: time windows of 208 frames (step 104, 50 % overlap, the last one flush "
-    "with the end: 8 windows) x 4 sub-bands of 16 log-mel bands (no overlap between bands), "
-    "time-major", defaults={"n_windows": None, "window": 208, "step": 104},
-    example_shape=(934, 64))
-SERIES_MODES["birdset_xcm"] = {
-    name: replace(mode, loader_defaults={**mode.loader_defaults, "crop_s": 15})
-    for name, mode in _BIRDSET.items()}
 
 # Dop-NET temporal (real.series.dopnet_series): log power of the 128 central bins in 16 bands,
 # read again from the .mat files; windows of 48 frames, step 24; identity padding
