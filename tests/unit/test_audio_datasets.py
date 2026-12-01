@@ -196,16 +196,21 @@ def test_gtzan_duplicates_and_warning(gtzan_dir, tmp_path):
 
 @pytest.fixture
 def birdset_dir(tmp_path):
-    """3 species x 12 recordings over 6 recordists + 1 rare species (3 recordings)."""
+    """3 species x 12 recordings over 6 recordists + 1 rare species (3 recordings).
+
+    Recording ``XC0001`` lasts 20 s with its event near the end (longer than the
+    default 15 s excerpt); the others last 1.5 s.
+    """
     root = tmp_path / "BirdSet_XCM"
     root.mkdir()
     rows = []
     for code, n in ((0, 12), (1, 12), (2, 12), (3, 3)):
         for k in range(n):
-            rows.append({"audio": _audio(_wav(len(rows), seconds=1.5), "x.ogg"),
+            seconds, event = (20.0, [18.0, 19.0]) if (code, k) == (0, 1) else (1.5, [0.2, 0.6])
+            rows.append({"audio": _audio(_wav(len(rows), seconds=seconds), "x.ogg"),
                          "filepath": f"/x/XC{code}{k:03d}.ogg", "ebird_code": code,
-                         "recordist": "" if k == 0 else f"rec{(code + k) % 6}", "length": 1,
-                         "detected_events": [[0.2, 0.6]]})
+                         "recordist": "" if k == 0 else f"rec{(code + k) % 6}",
+                         "length": seconds, "detected_events": [event]})
     table = pa.Table.from_pylist(rows)
     names = {"info": {"features": {"ebird_code": {"names": ["sp_a", "sp_b", "sp_c", "sp_d"]}}}}
     table = table.replace_schema_metadata({b"huggingface": json.dumps(names).encode()})
@@ -218,13 +223,42 @@ def test_birdset_species_filter_groups_and_crop(birdset_dir, tmp_path):
     assert sorted(set(b.labels)) == ["sp_a", "sp_b", "sp_c"] and len(b.labels) == 36
     assert "NA" in set(b.groups)
     cropped = fetch_birdset_xcm(birdset_dir, cache_dir=tmp_path / "cache", crop_s=1.0)
-    assert cropped.meta["n_obs"].max() < b.meta["n_obs"].min()
+    assert cropped.meta["n_obs"].max() < b.meta["n_obs"].drop(_long(b)).min()
     with pytest.warns(UserWarning, match="partial"):
         ds = BirdSetXCMDataset(birdset_dir, cache_dir=tmp_path / "cache", subset=None,
                                verbose=False)
     parts = ds.splits["group_kfold"]
     for a, c in (("train", "test"), ("train", "val"), ("val", "test")):
         assert_no_leakage(ds.groups[parts[a]], ds.groups[parts[c]])
+
+
+def _long(b):
+    """Position of the 20 s recording of the BirdSet fixture."""
+    return int(np.flatnonzero(b.meta["id"].to_numpy() == "XC0001")[0])
+
+
+def _frames(seconds, n_fft=512, hop=128):
+    return 1 + (int(seconds * SR) - n_fft) // hop
+
+
+def test_birdset_default_crop_is_15s_and_none_keeps_whole_recordings(birdset_dir, tmp_path):
+    cache = tmp_path / "cache"
+    default = fetch_birdset_xcm(birdset_dir, cache_dir=cache)
+    whole = fetch_birdset_xcm(birdset_dir, cache_dir=cache, crop_s=None)
+    n_default, n_whole = default.meta["n_obs"].to_numpy(), whole.meta["n_obs"].to_numpy()
+    long = _long(default)
+    assert _long(whole) == long
+    # 15 s excerpt, shifted back inside the recording (event at 18-19 s of 20 s)
+    assert n_default[long] == _frames(15.0)
+    # crop_s=None: the whole 20 s, so the cache of the 15 s excerpt was not reused
+    assert n_whole[long] == _frames(20.0)
+    # recordings shorter than 15 s are used whole under both settings (no padding)
+    short = np.arange(len(n_default)) != long
+    np.testing.assert_array_equal(n_default[short], n_whole[short])
+    assert (n_default[short] == _frames(1.5)).all()
+    with pytest.warns(UserWarning, match="partial"):
+        ds = BirdSetXCMDataset(birdset_dir, cache_dir=cache, subset=None, verbose=False)
+    assert ds.feature_kwargs["crop_s"] == 15.0
 
 
 def test_limit_is_part_of_the_cache_key(esc50_dir, tmp_path):
