@@ -1,7 +1,7 @@
 """BirdSet XCM: bird species from focal Xeno-Canto recordings (Rauch et al., 2024).
 
 XCM is the "medium" training set of BirdSet: focal Xeno-Canto recordings
-(Vorbis, 32 kHz, variable length, median 32 s) of the species of the 8
+(Vorbis, 32 kHz, variable length, median 31 s) of the species of the 8
 soundscape test sets.
 
 .. warning::
@@ -17,10 +17,16 @@ per row, so the task is single-label. The atlas measured 10 pairs of identical
 
 Covariances
 -----------
-One covariance per recording over its non-silent frames (whole recording by
-default; ``crop_s`` restricts it to an excerpt of ``crop_s`` seconds centred on
-the first detected event, as the atlas sheet did with 5 s): ``p = 20`` MFCC
-(default) or 64 log-mel bands.
+One covariance per recording over the non-silent frames of an excerpt of
+``crop_s`` seconds (default 15 s) centred on the first detected event:
+``p = 20`` MFCC (default) or 64 log-mel bands. The recordings last 0.6 s to
+53 min (median 31 s); whole recordings give very uneven frame counts and heavy
+caches, so a fixed excerpt is the default, the same 15 s as the covariance
+series of the ``timeseries`` branch. The excerpt starts at 0 when no event is
+detected (6.2 % of the kept recordings) and is shifted to stay inside the
+recording when the event is near its end; recordings shorter than ``crop_s``
+(22.9 %) are used whole, without padding. ``crop_s=None`` uses the whole
+recording, ``crop_s=5.0`` reproduces the atlas sheet.
 
 Splits
 ------
@@ -452,7 +458,7 @@ def birdset_xcm_splits(meta, labels, groups, fold=1, seed=0):
 
 def fetch_birdset_xcm(data_dir=None, cache_dir=None, keep=None, estimator="scm", force=False,
                       verify="size", features="mfcc", n_mfcc=20, n_mels=64, limit=None,
-                      fold=1, min_recordings=10, crop_s=None, shards=None, archive=None):
+                      fold=1, min_recordings=10, crop_s=15.0, shards=None, archive=None):
     """Covariances of the BirdSet XCM recordings (partial copy, see module docstring).
 
     Parameters are those of :func:`spdnet_datasets.audio.esc50.fetch_esc50`
@@ -466,9 +472,12 @@ def fetch_birdset_xcm(data_dir=None, cache_dir=None, keep=None, estimator="scm",
 
     min_recordings : int
         Species with fewer recordings in the copy are left out.
-    crop_s : float, optional
-        Excerpt length (s) centred on the first detected event; ``None`` uses
-        the whole recording.
+    crop_s : float or None
+        Excerpt length (s, default 15) centred on the first detected event (start
+        of the recording when no event is detected, shifted to stay inside the
+        recording); shorter recordings are used whole, without padding. ``None``
+        uses the whole recording; ``5.0`` reproduces the atlas sheet. Part of
+        the cache key.
 
     Returns
     -------
@@ -514,6 +523,9 @@ def fetch_birdset_xcm(data_dir=None, cache_dir=None, keep=None, estimator="scm",
 class BirdSetXCMDataset(SequenceCovarianceDataset):
     """BirdSet XCM covariances (see :mod:`spdnet_datasets.audio.birdset_xcm`).
 
+    ``crop_s`` (default 15 s, ``None`` for the whole recording) is passed to
+    :func:`fetch_birdset_xcm`.
+
     Emits a ``UserWarning`` about the partial copy (the fetch warns about missing
     shards when the published shards are used, ``shards=``).
     """
@@ -522,7 +534,7 @@ class BirdSetXCMDataset(SequenceCovarianceDataset):
     DOWNLOADABLE = True
 
     def __init__(self, data_dir=None, *, features="mfcc", n_mfcc=20, n_mels=64,
-                 min_recordings=10, crop_s=None, shards=None, **kwargs):
+                 min_recordings=10, crop_s=15.0, shards=None, **kwargs):
         self.feature_kwargs = {"features": features, "n_mfcc": n_mfcc, "n_mels": n_mels,
                                    "min_recordings": min_recordings, "crop_s": crop_s,
                                    "shards": shards}
