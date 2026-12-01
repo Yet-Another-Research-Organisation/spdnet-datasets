@@ -107,7 +107,7 @@ html_context = {
 html_theme_options = {
     "logo": {"text": "spdnet-datasets", "alt_text": "spdnet-datasets"},
     "navbar_align": "left",
-    "header_links_before_dropdown": 6,
+    "header_links_before_dropdown": 7,
     "navbar_end": ["theme-switcher", "navbar-icon-links"],
     "navbar_persistent": ["search-button"],
     "icon_links": [

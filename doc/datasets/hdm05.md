@@ -166,7 +166,7 @@ all31 = HDM05Dataset(subset=None, features="c31", max_classes=20)
 ## Covariance series
 
 HDM05 has no covariance-series mode: the local export and the ETH archive hold
-the 93 × 93 covariances only, without the joint trajectories that tokens would be cut from. See {doc}`series_overview` for the datasets with series.
+the 93 × 93 covariances only, without the joint trajectories that tokens would be cut from. See {doc}`/series/index` for the datasets with series.
 <!-- /covariance-series -->
 
 ## How to cite

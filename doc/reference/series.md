@@ -1,6 +1,6 @@
 # Covariance series
 
-See {doc}`/guide/series` for the concepts and {doc}`/datasets/series_overview` for the
+See {doc}`/guide/series` for the concepts and {doc}`/series/index` for the
 modes of every dataset.
 
 ## Dataset

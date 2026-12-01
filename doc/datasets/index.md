@@ -140,13 +140,13 @@ Subclass `BaseDataset`, register it, write its fetch, tests and page.
 :::
 
 :::{grid-item-card} {octicon}`stack` Covariance series
-:link: series_overview
+:link: /series/index
 :link-type: doc
 :class-card: sd-card-hover
 :class-item: tile tile-here
 
-Every mode of `CovarianceSeries` per dataset, with its S, p, n_t and defaults,
-generated from the registry.
+Sequences of covariance tokens: one page per dataset with its modes, diagrams and
+measured statistics (a section of its own).
 :::
 ::::
 
@@ -171,5 +171,4 @@ catalogue
 covariance
 synthetic
 adding
-series_overview
 ```

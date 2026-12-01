@@ -149,7 +149,7 @@ train_idx = ds.splits["official"]["train"]
 ## Covariance series
 
 MSTAR has no covariance-series mode: the SAR patch datasets are excluded from
-the series for now; the loader gives single covariances. See {doc}`series_overview` for the datasets with series.
+the series for now; the loader gives single covariances. See {doc}`/series/index` for the datasets with series.
 <!-- /covariance-series -->
 
 ## How to cite

@@ -188,7 +188,7 @@ protocol_overlap(a="SOC_40classes", b="EOC_depression")
 ## Covariance series
 
 ATRNet-STAR has no covariance-series mode: the SAR patch datasets are
-excluded from the series for now; the loader gives single covariances. See {doc}`series_overview` for the datasets with series.
+excluded from the series for now; the loader gives single covariances. See {doc}`/series/index` for the datasets with series.
 <!-- /covariance-series -->
 
 ## How to cite

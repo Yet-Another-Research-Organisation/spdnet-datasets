@@ -34,12 +34,14 @@ mode (`SeriesMode.family`), and the tables never mix them.
 
 ## Token types
 
-Each diagram below is drawn from the registry for a typical sample. On the left is
-the sample with its axes and the token windows, coloured in series order (for a
-product mode, one hue per outer window and lighter steps for the inner windows);
-token 1 is filled. In the middle is one token: `n_t` observations of `p` variables
-and their covariance. On the right is the resulting `S × p × p` series. Every
-dataset page shows the diagrams of its own modes.
+Each diagram below is drawn from the registry for a typical sample, with the token
+positions the code returns, over a real sample of the dataset (see
+{ref}`series-diagrams` for how to read them). The axes are named `Nx`, `Ny`, `T`, `C` and
+`J` ({ref}`series-axes`) and coloured by their role: blue for the variables of the
+covariance (`p`), orange for the observations of a token (`n_t`), green for the token
+axis. One token is highlighted; on the right are its `n_t × p` observations, its `p × p`
+covariance and the `S × p × p` series. Every dataset with series has its own page in
+{doc}`/series/index`, with the diagrams of all its modes.
 
 ### Temporal windows
 
@@ -129,11 +131,11 @@ The defaults follow rules, not a benchmark:
    NTU, PASTIS-R and the large-p modes reuse the parameters of `real/series*.py`);
 5. a degenerate token becomes a masked identity token (see below).
 
-The table of every mode with its defaults is on {doc}`/datasets/series_overview`.
+The table of every mode with its defaults is on {doc}`/series/index`.
 Every default can be changed: pass the parameter by name.
 
 ```python
-# HyperLeaf, spatio-spectral (the default): 6 windows of 48 x 58 pixels x 4 windows of 48 bands
+# HyperLeaf, spatio-spectral (the default): 6 windows of 48 x 58 pixels x 5 windows of 48 bands
 series = CovarianceSeries("hyperleaf")
 # 4 windows of 51 bands that cover the 204 bands exactly, and 8 spatial windows
 series = CovarianceSeries("hyperleaf", "spatio_spectral", band_window=51,
@@ -177,7 +179,7 @@ condition number above `1e12`). The AVIRIS modes (`SeriesMode.count_distinct`) c
 distinct observation rows instead: a token with fewer than `2p` distinct pixels is masked,
 however many duplicated (resampled) pixels it has. A masked token is the identity matrix and its
 `mask` entry is `False`. Nothing is regularised silently: `describe()` reports the
-fraction of SPD tokens, and the dataset pages give it for the real data.
+fraction of SPD tokens, and the {doc}`series pages </series/index>` give it for the real data.
 
 The series of a dataset can have different lengths (audio clips, Dop-NET gestures).
 `series[i]` returns the tokens of sample `i` only; {func}`~spdnet_datasets.series.collate_series`
@@ -221,7 +223,7 @@ Built by name, the loader estimates its own (unused) covariance with Ledoit-Wolf
 its single `p × p` covariance is singular, since every token is checked on its own. The
 exclusions of the loader's preprocessing are inherited: silent or empty recordings, files
 without data, and sequences shorter than `2p` frames or pixels for the loader's own `p`
-(the dataset pages count them).
+(the series pages count them).
 
 The loader must expose every sample (`subset=None`); pass `subset` to
 `CovarianceSeries` instead. A loader instance can also be wrapped:
