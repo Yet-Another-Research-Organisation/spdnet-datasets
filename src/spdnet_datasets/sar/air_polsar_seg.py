@@ -345,6 +345,18 @@ class AIRPolSARSegDataset(BaseDataset):
             print(f"AIR-PolSAR-Seg: {len(keep)} cells, {b.positions['component'].nunique()} mosaic "
                   f"components, {len(b.overlaps)} overlapping patch pairs")
 
+    def amplitudes(self, idx):
+        """Cell ``idx`` as ``(cell, cell, 4)`` float64 amplitudes (DN) of HH, HV, VH, VV."""
+        return np.asarray(self._cells[self._keep[idx]], dtype=np.float64)
+
+    def descriptors(self, idx, kind="p16"):
+        """Polarimetric descriptors of the imagettes of cell ``idx``, ``(R, C, p)``
+        (:func:`~spdnet_datasets.sar.polsar_descriptors.imagette_descriptors`): source of the
+        ``descriptors_p16`` and ``descriptors_p48`` covariance-series modes."""
+        from .polsar_descriptors import imagette_descriptors
+
+        return imagette_descriptors(self.amplitudes(idx), kind)
+
     def structured_raw(self, idx):
         """Cell ``idx`` as ``(cell, cell, 6)`` real variables: ``log10(1 + A)`` of HH, HV, VH,
         VV (the raw output), then ``|d/dx|`` and ``|d/dy|`` of their mean. Source of
