@@ -123,17 +123,19 @@ class Axis:
             if pooled and k == len(mode.axes) - 1 and pooled < self.size:
                 f = self.size / pooled  # positions refer to the pooled channels
                 spans = [[(round(a * f), round(b * f)) for a, b in s] for s in spans]
-                self.meaning += f", pooled into {pooled}"
+                self.meaning += f" → {pooled} pooled"
         else:  # several axes drawn as one (AVIRIS Ny x Nx): blocks taken one after another
             self.size = int(np.prod([shape[k] for k in idx]))
             self.label = "·".join(names[a][0] for a in letters)
             dims = " × ".join(str(shape[k]) for k in idx)
-            self.meaning = f"pixels ({dims}, block by block)"
+            self.meaning = f"pixels ({dims})"
             keys = [tuple(tuple(p[k]) for k in idx) for p in positions]
             distinct = sorted(set(keys))
             seg = self.size // len(distinct)
             spans = [[(distinct.index(key) * seg, (distinct.index(key) + 1) * seg)]
                      for key in keys]
+            if len(distinct) > 1:
+                self.meaning = f"pixels ({dims}, block by block)"
         self.spans = spans
         windows = sorted({tuple(s) for s in spans})
         self.windows = windows if len(windows) > 1 else []
@@ -246,6 +248,23 @@ def _check(name, mode, axes, obs, k):
         print(f"    note {name}/{mode.name}: drawn (p, n_t) = {got}, tokens {want}")
 
 
+def _collisions(fig, ax, theme, label):
+    """Print the labels that overlap another one or leave the figure (bar numbers, drawn
+    in the surface colour inside their bars, are left out)."""
+    from matplotlib.colors import to_hex
+
+    fig.canvas.draw()
+    renderer = fig.canvas.get_renderer()
+    boxes = [(x.get_text(), x.get_window_extent(renderer)) for x in ax.texts
+             if x.get_text() and to_hex(x.get_color()) != to_hex(theme["surface"])]
+    for i, (a, ba) in enumerate(boxes):
+        if not fig.bbox.contains(ba.x0, ba.y0) or not fig.bbox.contains(ba.x1, ba.y1):
+            print(f"    OUTSIDE {label}: {a!r}")
+        for b, bb in boxes[i + 1:]:
+            if ba.overlaps(bb):
+                print(f"    OVERLAP {label}: {a!r} / {b!r}")
+
+
 def draw(name, mode, path, theme, folder):
     import matplotlib
 
@@ -288,6 +307,7 @@ def draw(name, mode, path, theme, folder):
     nrows = [max(r, default=-1) + 1 for r in rows]
     x0 = 0.4 + 0.75 + ROW * nrows[1] + 0.3
     y0 = 1.0 + 0.75 + ROW * nrows[0] + 0.2
+    y0 += ROW * max(nrows[2] - 2, 0) * math.cos(ANGLE)  # many staggered depth bars
     lx, ly = _length(axes[0].size), _length(axes[1].size)
     lz = DEPTH * _length(axes[2].size) if axes[2] is not None else SLAB
     zc, zs = math.cos(ANGLE), math.sin(ANGLE)
@@ -504,6 +524,7 @@ def draw(name, mode, path, theme, folder):
     ax.text(0.3, 0.62, line1, fontsize=8.4, color=t["ink"], va="center")
     ax.text(0.3, 0.27, line2, fontsize=7.6, color=t["muted"], va="center")
 
+    _collisions(fig, ax, t, f"{name}/{mode.name}")
     buf = io.BytesIO()
     fig.savefig(buf, format="png", facecolor=t["surface"])
     plt.close(fig)

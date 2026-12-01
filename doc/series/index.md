@@ -73,7 +73,7 @@ order is a convention (row-major, spatial-major).
 ## Restricted modes and datasets without series
 
 MOABB and nilearn are adapters: their series wrap an instance (`MOABBCovariances`,
-`NilearnConnectomes`), see {doc}`moabb` and {doc}`nilearn`; they are defined for one
+`NilearnConnectomes`), see {doc}`/datasets/moabb` and {doc}`/datasets/nilearn`; they are defined for one
 sub-dataset each (MOABB Cho2017, nilearn NKI) and raise a `ValueError` for the others,
 whose loaders keep their single covariances. HyperPistachio series are defined for the
 classification tasks (`coarse`, `fine`) only, and AVIRIS-C California series for the
