@@ -415,7 +415,10 @@ class HSIDataset(BaseDataset):
             index = index[keep]
             order = bunch.get("class_order")
             if order is not None:  # dataset-defined class order instead of the sorted names
-                order = [c for c in order if c in names]
+                # a merged class takes the place of the first class merged into it
+                mapping = dict(self.merge_classes or {})
+                order = [c for c in dict.fromkeys(mapping.get(c, c) for c in order)
+                         if c in names]
                 y = np.array([order.index(names[v]) for v in y], dtype=np.int64)
                 names = order
             selected = self._limit_classes(names)
