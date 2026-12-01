@@ -8,7 +8,8 @@ diagram (``series_layout.face_axes``) is saved as a small PNG:
 - hyperspectral and SAR cells: a false-colour composite of the ``Ny × Nx`` face, background
   (pixels all zero or not finite) transparent;
 - spectrograms, EEG and fMRI: the ``T × C`` face, one grey level per value;
-- skeletons: the ``T × J`` heatmap of the vertical coordinate;
+- skeletons: no image; the joint coordinates of the sample (``T × J × 3``) are saved as
+  ``series_skeleton.json`` and drawn as a strip of poses;
 - satellite and SAR time series, AVIRIS: the ``T × C`` profile (mean over the pixels, each
   channel stretched over time; a date without data is transparent).
 
@@ -28,6 +29,7 @@ AVIRIS-C California needs ``--aviris-dir`` (the local copy of the release).
 from __future__ import annotations
 
 import argparse
+import json
 import sys
 import traceback
 from pathlib import Path
@@ -174,9 +176,16 @@ def loaders(name, args):
 def run(name, args):
     folder = OUT / PAGES.get(name, name)
     folder.mkdir(parents=True, exist_ok=True)
-    for old in folder.glob("series_sample*.png"):
+    for old in [*folder.glob("series_sample*.png"), *folder.glob("series_skeleton.json")]:
         old.unlink()
     first = None
+    if L.kind(name) == "skeleton":  # coordinates of the default mode's sample
+        ds, mode = next(iter(loaders(name, args).values()))
+        i, x = pick(mode, lambda i: np.asarray(mode.source(ds, i)), len(ds))
+        (folder / "series_skeleton.json").write_text(json.dumps(
+            {"shape": list(x.shape), "xyz": np.round(np.asarray(x, float), 3).tolist()}))
+        print(f"  {name}: sample {i}, shape {x.shape} -> series_skeleton.json")
+        return
     for m, (ds, mode) in loaders(name, args).items():
         def get(i, ds=ds, mode=mode):
             x = np.asarray(mode.source(ds, i))

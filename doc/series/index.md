@@ -43,10 +43,15 @@ Each series page draws every mode from the token positions the code returns
 - every token window is a thin outline, one token is highlighted (filled), and the windows
   of each cut axis are green bars numbered along the axis; the caption gives the series
   order of a product of windows (outer and inner axis), S, p, n_t and the overlap;
-- the hatched parts are used by no token (end of an axis not covered, joints left out);
-- a real sample is drawn in transparency on the front face (false colours, spectrogram,
-  heatmap of a joint coordinate or mean profile over time), so that one sees where the cut
-  falls on the data;
+- the hatched parts are used by no token, and the legend says which (end of an axis that
+  no window reaches, imagettes between windows, joints outside the body parts);
+- a real sample is drawn in transparency on the front face, so that one sees where the cut
+  falls on the data: a false-colour composite (hyperspectral and SAR cells, background
+  pixels in black since they are observations too), or one value per pixel on the `turbo`
+  colour scale shown in the legend (spectrogram, EEG, fMRI, mean profile over time);
+- skeletons get a strip of poses of a real sequence below the diagram (frontal view, one
+  pose every few frames along `T`); when the joints are cut into body parts, each joint
+  has the colour of its `J` window and the joints that no token uses are hollow;
 - on the right, the highlighted token: `n_t` observations of `p` variables, its `p × p`
   covariance and the series of `S` tokens.
 

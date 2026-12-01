@@ -11,9 +11,13 @@ returns:
 - every token window as a thin outline and one token highlighted (filled);
 - next to every cut axis, its windows as green bars numbered along the axis (the series
   order when one axis is cut; the caption gives the order of a product of windows);
-- parts of an axis that no token uses, hatched (end not covered, joints not used);
+- parts of an axis that no token uses, hatched, and named in the legend (end of an axis
+  that no window reaches, joints outside the body parts);
 - on the front face, a real sample in transparency (``series_sample[_<mode>].png``, written
-  by ``make_series_samples.py`` on a machine that holds the data);
+  by ``make_series_samples.py`` on a machine that holds the data): a false-colour
+  composite, or one value per pixel on the ``turbo`` colour scale shown in the legend;
+  skeletons instead get a strip of poses of the sample (``series_skeleton.json``), joints
+  coloured by body part when the joints are cut;
 - on the right, the highlighted token: ``n_t`` observations of ``p`` variables, its
   ``p × p`` covariance and the ``S × p × p`` series; a caption gives S, p, n_t, the overlap
   and the series order.
@@ -34,6 +38,7 @@ from __future__ import annotations
 
 import argparse
 import io
+import json
 import math
 import sys
 from pathlib import Path
@@ -52,6 +57,21 @@ DEPTH = 0.5  # drawn depth per unit of compressed length
 SLAB = 0.32  # depth of a 2-D sample
 ROW = 0.21  # spacing of the window bars
 W_CANVAS, H_CANVAS = 16.0, 6.4
+STRIP = 1.9  # height added below the skeleton diagrams for the strip of poses
+CMAP = "turbo"  # one-value samples (spectrograms, profiles, EEG, fMRI)
+#: Kind -> what the colour of a one-value sample stands for.
+SAMPLE_VALUE = {
+    "audio": "feature value (MFCC or log-mel)", "radar": "Doppler spectrogram value",
+    "eeg": "potential, centred per electrode", "fmri": "BOLD signal, centred per region",
+    "sits": "reflectance, per band over time", "aviris": "reflectance, per band over time",
+    "sar_dates": "backscatter (dB), per channel over time",
+}
+#: Okabe-Ito colours of the body parts on the skeleton strip.
+PART_COLOURS = ["#E69F00", "#56B4E9", "#009E73", "#CC79A7", "#D55E00", "#0072B2"]
+#: NTU RGB+D joint pairs (0-based) of the 25-joint skeleton.
+NTU_BONES = [(0, 1), (1, 20), (2, 20), (3, 2), (4, 20), (5, 4), (6, 5), (7, 6), (8, 20),
+             (9, 8), (10, 9), (11, 10), (12, 0), (13, 12), (14, 13), (15, 14), (16, 0),
+             (17, 16), (18, 17), (19, 18), (21, 22), (22, 7), (23, 24), (24, 11)]
 
 
 def _fmt(n):
@@ -265,6 +285,59 @@ def _collisions(fig, ax, theme, label):
                 print(f"    OVERLAP {label}: {a!r} / {b!r}")
 
 
+def _skeleton_strip(ax, t, folder, joints, Rectangle):
+    """Poses of the sample (``series_skeleton.json``, frames x joints x xyz) in a strip
+    below the diagram; joints coloured by their window when the joint axis is cut."""
+    f = folder / "series_skeleton.json"
+    if not f.is_file():
+        return
+    x = np.asarray(json.loads(f.read_text())["xyz"], dtype=np.float64)
+    n_show = 9
+    frames = np.unique(np.linspace(0, len(x) - 1, n_show).round().astype(int))
+    # frontal view: horizontal axis along the shoulders (joints 4 -> 8), vertical y
+    d = np.nanmean(x[:, 8, [0, 2]] - x[:, 4, [0, 2]], axis=0)
+    d = d / (np.linalg.norm(d) or 1.0)
+    sel = x[frames]
+    xy = np.stack([sel[..., 0] * d[0] + sel[..., 2] * d[1], sel[..., 1]], -1)
+    lo, hi = np.nanmin(xy.reshape(-1, 2), 0), np.nanmax(xy.reshape(-1, 2), 0)
+    x0, x1, y0, y1 = 0.4, 15.6, -STRIP + 0.32, -0.42
+    slot = (x1 - x0) / len(frames)
+    s = min((y1 - y0) / max(hi[1] - lo[1], 1e-9), 0.8 * slot / max(hi[0] - lo[0], 1e-9))
+    part, cut = {}, joints is not None and joints.cut
+    if cut:
+        for i, w in enumerate(joints.windows):
+            for a, b in w:
+                for j in range(a, b):
+                    part[j] = i
+    elif joints is not None and joints.gaps and joints.size == x.shape[1]:
+        part = {j: None for j in range(joints.size)
+                if not any(g0 <= j < g1 for g0, g1 in joints.gaps)}
+    for k, fr in enumerate(frames):
+        cx = x0 + slot * (k + 0.5)
+        px = cx + (xy[k, :, 0] - (lo[0] + hi[0]) / 2) * s
+        py = y0 + (xy[k, :, 1] - lo[1]) * s
+        for a, b in NTU_BONES:
+            if a < len(px) and b < len(px):
+                ax.plot([px[a], px[b]], [py[a], py[b]], color=t["muted"], lw=1.2, zorder=3)
+        for j in range(len(px)):
+            c = (PART_COLOURS[part[j] % len(PART_COLOURS)] if cut and j in part
+                 else t["ink"] if j in part or not part else t["muted"])
+            ax.plot(px[j], py[j], "o", ms=4.2 if j in part or not part else 3.2,
+                    mfc=c if j in part or not part else "none", mec=c, mew=0.6, zorder=4)
+        ax.text(cx, y0 - 0.06, f"t = {fr}", ha="center", va="top", fontsize=6.2,
+                color=t["muted"])
+    title = "sample: one pose every few frames along T"
+    if cut:
+        title += "; joint colour = J window:"
+        for i in sorted(set(part.values())):
+            ax.text(x0 + 5.5 + 0.3 * i, y1 + 0.12, str(i + 1),
+                    fontsize=7.4, color=PART_COLOURS[i % len(PART_COLOURS)],
+                    fontweight="bold", va="bottom", ha="center")
+    if part:
+        title += "" if cut else "; hollow: joints no token uses"
+    ax.text(x0, y1 + 0.12, title, fontsize=7.0, color=t["muted"], va="bottom")
+
+
 def draw(name, mode, path, theme, folder):
     import matplotlib
 
@@ -294,11 +367,12 @@ def draw(name, mode, path, theme, folder):
     k_hi = S // 2 if S > 2 else 0
     _check(name, mode, axes, obs, k_hi)
 
-    fig = plt.figure(figsize=(11.0, 11.0 * H_CANVAS / W_CANVAS), dpi=120)
+    extra = STRIP if L.kind(name) == "skeleton" else 0.0  # strip of poses below
+    fig = plt.figure(figsize=(11.0, 11.0 * (H_CANVAS + extra) / W_CANVAS), dpi=120)
     fig.patch.set_facecolor(t["surface"])
     ax = fig.add_axes([0, 0, 1, 1])
     ax.set_xlim(0, W_CANVAS)
-    ax.set_ylim(0, H_CANVAS)
+    ax.set_ylim(-extra, H_CANVAS)
     ax.set_aspect("equal")
     ax.axis("off")
 
@@ -325,25 +399,37 @@ def draw(name, mode, path, theme, folder):
     # -- box, data image, hatched parts -------------------------------------------------------
     for f in whole:
         ax.add_patch(Polygon(f, closed=True, facecolor=t["mid"], edgecolor="none", zorder=1))
-    img = _sample_image(folder, mode.name)
+    kind = L.kind(name)
+    img = None if kind == "skeleton" else _sample_image(folder, mode.name)
+    scale = False
     if img is not None:
         grey = np.allclose(img[..., 0], img[..., 1]) and np.allclose(img[..., 0], img[..., 2])
         small = max(img.shape[:2]) < 96
-        if grey:
-            rgba = colormaps["Greys" if theme == "light" else "gray"](img[..., 0])
+        if grey:  # one value per pixel: colour scale, shown in the legend
+            rgba = colormaps[CMAP](img[..., 0])
             rgba[..., 3] = img[..., 3]
-            img = rgba
+            img, scale = rgba, True
         img = img.copy()
+        if kind in ("hsi", "polsar", "air") and not data_cut:
+            # background pixels are observations of the tokens too: the image covers the
+            # whole face, background in black
+            img[..., :3] *= img[..., 3:]
+            img[..., 3] = 1.0
         img[..., 3] *= 0.5
         ax.imshow(img, extent=(x0, x0 + lx, y0, y0 + ly), origin="upper", zorder=2,
                   interpolation="nearest" if small else "antialiased", aspect="auto")
-    hatch = False
+    hatched = []  # (drawn axis, what is hatched)
     if not data_cut:
         for k, a in enumerate(axes):
-            if a is None:
+            if a is None or not a.gaps:
                 continue
+            if all(g1 == a.size and g0 > 0 for g0, g1 in a.gaps):
+                hatched.append(f"{a.label}: end that no window reaches")
+            elif all(g0 == 0 or g1 == a.size for g0, g1 in a.gaps):
+                hatched.append(f"{a.label}: edges that no window reaches")
+            else:
+                hatched.append(f"{a.label}: {a.meaning.split(' →')[0]} that no token uses")
             for g0, g1 in a.gaps:
-                hatch = True
                 spans = [(0, 1), (0, 1), (0, 1)]
                 spans[k] = box.frac(k, g0, g1)
                 faces = box.footprints(*spans)
@@ -452,6 +538,28 @@ def draw(name, mode, path, theme, folder):
         y = lg_y - 0.34 * j
         ax.plot([lg_x, lg_x + 0.42], [y, y], color=role[r], lw=3, solid_capstyle="butt")
         ax.text(lg_x + 0.55, y, L.ROLE_LABELS[r], fontsize=7.6, color=t["ink"], va="center")
+    y = lg_y - 0.34 * 3
+    if hatched:
+        ax.add_patch(Rectangle((lg_x, y - 0.1), 0.42, 0.2, hatch="////", lw=0.6,
+                               facecolor=(*_rgb(t["muted"]), 0.12),
+                               edgecolor=(*_rgb(t["muted"]), 0.7)))
+        for j, h in enumerate(hatched):
+            ax.text(lg_x + 0.55, y - 0.28 * j, ("hatched, " if j == 0 else "") + h,
+                    fontsize=7.6, color=t["ink"], va="center")
+        y -= 0.34 + 0.28 * (len(hatched) - 1)
+    if scale:  # the colour scale of the sample, as drawn (half transparent on the box)
+        ramp = colormaps[CMAP](np.linspace(0, 1, 64))[None]
+        ramp[..., 3] = 0.5
+        ax.add_patch(Rectangle((lg_x, y - 0.09), 0.9, 0.18, facecolor=t["mid"], lw=0))
+        ax.imshow(ramp, extent=(lg_x, lg_x + 0.9, y - 0.09, y + 0.09), aspect="auto",
+                  zorder=2)
+        ax.text(lg_x - 0.06, y, "low", fontsize=6.4, color=t["muted"], va="center",
+                ha="right")
+        ax.text(lg_x + 0.96, y, "high", fontsize=6.4, color=t["muted"], va="center")
+        ax.text(lg_x + 1.42, y, f"sample: {SAMPLE_VALUE.get(kind, 'value')}",
+                fontsize=7.6, color=t["ink"], va="center")
+    if kind == "skeleton":
+        _skeleton_strip(ax, t, folder, axes[1], Rectangle)
 
     # -- the highlighted token, its covariance and the series ------------------------------------
     green = role["S"]
@@ -519,8 +627,7 @@ def draw(name, mode, path, theme, folder):
             drawn_p *= sum(b - a_ for a_, b in a.spans[k_hi])
     if drawn_p > p and not mode.defaults.get("n_channels"):
         note += f"  ·  one variable in {round(drawn_p / p)} kept (p = {p})"
-    line2 = (f"{order}  ·  {note}"
-             + ("  ·  hatched: not used by any token" if hatch else ""))
+    line2 = f"{order}  ·  {note}"
     ax.text(0.3, 0.62, line1, fontsize=8.4, color=t["ink"], va="center")
     ax.text(0.3, 0.27, line2, fontsize=7.6, color=t["muted"], va="center")
 
