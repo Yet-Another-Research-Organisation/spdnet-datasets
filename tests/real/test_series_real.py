@@ -25,6 +25,8 @@ CASES = {  # family: (name, mode, data folder, loader arguments)
     "sits": ("pastis_r", None, ("SITS", "PASTIS-R"), {"max_samples_per_class": 2}),
     "sar": ("pol_insar_island", None, ("SAR", "Pol-InSAR-Island"),
             {"max_samples_per_class": 3}),
+    "sar_descriptors": ("air_polsar_seg", "descriptors_p48", ("SAR", "AIR-PolSAR-Seg"),
+                        {"max_samples_per_class": 3}),
 }
 
 

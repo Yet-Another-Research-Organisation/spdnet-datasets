@@ -411,3 +411,61 @@ def test_scenario_errors(release, tmp_path):
     # no scenario: unchanged behaviour (multilabel per date, every sample)
     ds = _ds(release, tmp_path)
     assert ds.scenario is None and ds.task == "multilabel" and len(ds) == 57
+
+
+# --------------------------------------------------------------- covariance series hooks
+
+
+def test_structured_raw_masks_the_dates_without_covariance(release, tmp_path):
+    ds = _ds(release, tmp_path, mode="series")
+    for wid, invalid in ((1000, [2]), (1001, [1]), (1002, [0])):  # padding, QC, < 2p pixels
+        i = int(np.flatnonzero(ds.meta.window_id == wid)[0])
+        x = ds.structured_raw(i)
+        assert x.shape == (T, H, H, B) and x.dtype == np.float32
+        for t in range(T):
+            assert np.isnan(x[t]).all() == (t in invalid)
+    i = int(np.flatnonzero(ds.meta.window_id == 1003)[0])
+    x = ds.structured_raw(i)
+    assert np.nanmax(x) <= A.CLIP[1] and np.nanmin(x) >= A.CLIP[0]  # outliers clipped
+    # unscaled, the same pixels as the raw output (which is multiplied by sqrt(scale))
+    raw = _ds(release, tmp_path, mode="series", return_raw=True, normalize=False)
+    np.testing.assert_allclose(raw[i][0][-1][1].numpy(), x[1])
+    with pytest.raises(ValueError, match="mode='series'"):
+        _ds(release, tmp_path).structured_raw(0)
+
+
+def test_merged_classes_in_the_pure_scenario(release, tmp_path):
+    # a merged class keeps the place of its first member and is counted after the merge
+    ds = _ds(release, tmp_path, mode="series", scenario="pure", min_class_windows=3,
+             merge_classes={"almond": "orchard"})
+    assert ds.classes == ["orchard", "water"] and len(ds) == 8
+    # 4 water + 4 almond windows: neither class alone reaches 5, the merged one does
+    with pytest.raises(ValueError, match="keeps no sample"):
+        _ds(release, tmp_path, mode="series", scenario="pure", min_class_windows=5)
+    both = _ds(release, tmp_path, mode="series", scenario="pure", min_class_windows=5,
+               merge_classes={"almond": "wet_or_almond", "water": "wet_or_almond"})
+    assert both.classes == ["wet_or_almond"] and len(both) == 8
+
+
+@pytest.mark.parametrize("mode, S, p", [("dates", T, B), ("dates_blocks", 4 * T, B // 2)])
+def test_covariance_series_of_the_windows(release, tmp_path, mode, S, p):
+    from spdnet_datasets.series import CovarianceSeries
+
+    kw = {"data_dir": release, "cache_dir": tmp_path / "cache", "verify": None,
+          "verbose": False, "min_dates": 1, "min_class_windows": 3}
+    s = CovarianceSeries("aviris_ca_ml", mode, loader_kwargs=kw, cache_dir=tmp_path / "series",
+                         verbose=False)
+    assert s.loader.scenario == "pure" and s.classes == ["almond", "water"]
+    assert len(s) == 8 and s._tokens.shape[1:] == (S, p, p)
+    i = int(np.flatnonzero(s.loader.meta.window_id == 1000)[0])
+    (tokens, mask), _ = s[i]
+    per_date = mask.numpy().reshape(T, -1)
+    assert per_date[:2].all() and not per_date[2].any()  # padded date: masked tokens
+    np.testing.assert_array_equal(tokens[~mask].numpy(),
+                                  np.broadcast_to(np.eye(p), (int((~mask).sum()), p, p)))
+    if mode == "dates":  # the loader's own Ledoit-Wolf covariances, up to the scale
+        k = int(s.loader._index[i])
+        rows = s.loader._series_index[k]
+        ref = np.asarray(s.loader.fetched.covariances[rows[0]], dtype=np.float64)
+        np.testing.assert_allclose(tokens[0].numpy() / s.scale, ref, rtol=1e-5,
+                                   atol=1e-9 * np.abs(ref).max())

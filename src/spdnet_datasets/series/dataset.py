@@ -143,12 +143,14 @@ def _source_key(ds, mode):
             "settings": {k: str(settings.get(k)) for k in sorted(mode.loader_defaults)}}
 
 
-def _estimate(obs, estimator, min_n):
-    """``(covariance or None, mean, n)`` of one token; ``None`` when the token is degenerate."""
+def _estimate(obs, estimator, min_n, distinct=False):
+    """``(covariance or None, mean, n)`` of one token; ``None`` when the token is degenerate
+    (fewer than ``min_n`` observations, or distinct observations with ``distinct``)."""
     X = np.asarray(obs, dtype=np.float64)
     n, p = X.shape
     mean = X.mean(axis=0) if n else np.zeros(p)
-    if n < min_n or not np.all(np.isfinite(X)):
+    n_eff = len(np.unique(X, axis=0)) if distinct and n else n
+    if n_eff < min_n or not np.all(np.isfinite(X)):
         return None, mean, n
     C = estimate_covariance(X, estimator, check=False)
     try:
@@ -169,8 +171,8 @@ class CovarianceSeries(Dataset):
 
     - ``tokens``: ``(S_i, p, p)`` float64, one SPD matrix per token, multiplied by the scale
       ``s`` fitted on the training tokens; masked tokens are identity matrices;
-    - ``mask``: ``(S_i,)`` bool, ``False`` for a masked token (too few observations, constant,
-      not SPD);
+    - ``mask``: ``(S_i,)`` bool, ``False`` for a masked token (too few observations, or too
+      few distinct ones for a mode with ``count_distinct``, constant, not SPD);
     - ``mean`` (``return_mean=True``): ``(S_i, p)`` float64 token means times ``sqrt(s)``
       (zero for a masked token).
 
@@ -349,7 +351,8 @@ class CovarianceSeries(Dataset):
         tokens, means, counts = [], [], []
         for i in range(n):
             obs, _ = self.tokenize(i)
-            covs, mus, ns = zip(*(_estimate(o, self.estimator, self._min_n(o.shape[1]))
+            covs, mus, ns = zip(*(_estimate(o, self.estimator, self._min_n(o.shape[1]),
+                                            self.mode.count_distinct)
                                   for o in obs), strict=True)
             tokens.append(covs)
             means.append(mus)
@@ -380,6 +383,8 @@ class CovarianceSeries(Dataset):
         key = {"mode": self.mode.name, "params": self.params, "estimator": self.estimator,
                "allow_small_n": self.allow_small_n,
                "source": _source_key(self.loader, self.mode)}
+        if self.mode.count_distinct:  # distinct observation rows for the 2p rule
+            key["count_distinct"] = True
         if self._standardization is not None:  # fitted on the training part of the split
             key["standardization"] = params_hash({"mu": self._standardization[0].tolist(),
                                                   "sd": self._standardization[1].tolist()})

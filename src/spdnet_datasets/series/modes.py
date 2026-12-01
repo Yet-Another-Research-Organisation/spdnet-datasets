@@ -94,6 +94,10 @@ class SeriesMode:
         Checked against the loader built by name (before it is built) and against a loader
         instance; another value raises ``ValueError`` (the loader itself still gives its
         single covariances).
+    count_distinct : bool
+        Count the distinct observation rows of a token (after ``drop_invalid``) for the
+        ``2p`` rule: a token with fewer than ``2p`` distinct rows is masked, however many
+        duplicated rows it has (resampled pixels of AVIRIS).
     """
 
     name: str
@@ -114,6 +118,7 @@ class SeriesMode:
     min_tokens: int = 1
     from_loader: tuple = ()
     allowed: dict = field(default_factory=dict)
+    count_distinct: bool = False
 
     def __post_init__(self):
         if self.family not in FAMILIES:
@@ -187,8 +192,9 @@ def _spectral(x, *, band_window, band_step=None, n_windows=None, cover=True):
     return tok.spectral(x, band_window, band_step, n_windows, cover)
 
 
-def _spectro_temporal(x, *, n_windows=4, window=None, band_window=16, band_step=None):
-    return tok.spectro_temporal(x, {"window": window, "n_windows": n_windows},
+def _spectro_temporal(x, *, n_windows=4, window=None, step=None, band_window=16,
+                      band_step=None):
+    return tok.spectro_temporal(x, {"window": window, "step": step, "n_windows": n_windows},
                                 {"band_window": band_window, "band_step": band_step})
 
 
@@ -295,12 +301,6 @@ SERIES_MODES = {
                                 loader_spectral=_AUDIO_LOGMEL),
     "gtzan": _spectrogram_modes((2584, 20), window=258, step=129, n_channels=None,
                                 loader_spectral=_AUDIO_LOGMEL),
-    # BirdSet: 5 s excerpt centred on the first detected event (loader crop_s=5), as the
-    # atlas and real.series_audio.birdset_series; whole recordings last up to minutes
-    "birdset_xcm": {name: replace(mode, loader_defaults={**mode.loader_defaults, "crop_s": 5})
-                    for name, mode in _spectrogram_modes(
-                        (312, 20), window=62, step=31, n_channels=None,
-                        loader_spectral=_AUDIO_LOGMEL).items()},
     # micro-Doppler: time x Doppler bins of the loader
     # CI4R (real.series.ci4r_series): central half of the Doppler axis in 16 bands, 13 windows
     # of 200 columns, Ledoit-Wolf
@@ -322,6 +322,28 @@ SERIES_MODES = {
                              step=(6, 6), n_channels=None, half=(12, 12), band_window_ss=8),
 }
 
+# BirdSet: 15 s excerpt centred on the first detected event (loader crop_s=15, 934 frames);
+# whole recordings last up to minutes. Ledoit-Wolf: the log-mel floor at -80 dB makes the SCM
+# of 18 % of the spectro_temporal tokens singular. A fixed time window (not n_windows) keeps
+# the windows of the short recordings (23 % last less than 15 s) as long as the others; such
+# recordings give fewer tokens, padded with masked tokens by collate_series.
+_BIRDSET = _spectrogram_modes((934, 20), window=124, step=62, n_channels=None,
+                              loader_spectral=_AUDIO_LOGMEL, estimator="ledoit_wolf",
+                              cover=False)
+_BIRDSET["temporal"] = replace(
+    _BIRDSET["temporal"],
+    description="15 s excerpt: windows of 124 frames = 2 s (step 62, 50 % overlap, end not "
+                "padded); variables = the 20 MFCC")
+_BIRDSET["spectro_temporal"] = _variant(
+    _BIRDSET["spectro_temporal"], "spectro_temporal",
+    "15 s excerpt: time windows of 208 frames (step 104, 50 % overlap, the last one flush "
+    "with the end: 8 windows) x 4 sub-bands of 16 log-mel bands (no overlap between bands), "
+    "time-major", defaults={"n_windows": None, "window": 208, "step": 104},
+    example_shape=(934, 64))
+SERIES_MODES["birdset_xcm"] = {
+    name: replace(mode, loader_defaults={**mode.loader_defaults, "crop_s": 15})
+    for name, mode in _BIRDSET.items()}
+
 # Dop-NET temporal (real.series.dopnet_series): log power of the 128 central bins in 16 bands,
 # read again from the .mat files; windows of 48 frames, step 24; identity padding
 # (collate_series). spectro_temporal cuts the 48 energy-band channels of the loader.
@@ -330,6 +352,26 @@ SERIES_MODES["dopnet"]["temporal"] = _variant(
     "window of 48 frames (step 24, 50 % overlap, end not padded); variables = the 128 central "
     "Doppler bins in 16 bands",
     defaults={"n_channels": None}, source=_dopnet_bands, example_shape=(180, 16))
+
+# spatio_spectral of UAV-HSI-Crop, Kaggle wheat and Placenta: larger p, shorter series (R23:
+# the SPD advantage of spectral windows grows with p); band windows spread evenly over the
+# bands (band_n_windows), measured on the real samples (November 2026)
+SERIES_MODES["kaggle_wheat"]["spatio_spectral"] = _variant(
+    SERIES_MODES["kaggle_wheat"]["spatio_spectral"], "spatio_spectral",
+    "4 quadrants of 16 x 16 pixels (no overlap) x 3 windows of 48 bands spread evenly over "
+    "the 107 (starts 0, 30, 59: about 39 % overlap), spatial-major",
+    defaults={"band_window": 48, "band_step": None, "band_n_windows": 3})
+SERIES_MODES["uav"]["spatio_spectral"] = _variant(
+    SERIES_MODES["uav"]["spatio_spectral"], "spatio_spectral",
+    "2 halves of 8 x 15 pixels (rows 0-8 and 7-15: one shared row) x 4 windows of 32 bands "
+    "spread evenly over the 100 (starts 0, 23, 45, 68: about 28 % overlap), spatial-major",
+    defaults={"window": (8, 15), "step": (8, 15), "band_window": 32, "band_step": None,
+              "band_n_windows": 4})
+SERIES_MODES["placenta"]["spatio_spectral"] = _variant(
+    SERIES_MODES["placenta"]["spatio_spectral"], "spatio_spectral",
+    "4 quadrants of 12 x 12 pixels (no overlap) x 2 windows of 24 bands (starts 0 and 13: "
+    "46 % overlap) covering the 37, spatial-major",
+    defaults={"band_window": 24, "band_step": None, "band_n_windows": 2})
 
 # HyperLeaf: whole image 48 x 352 x 204, user example first (6 spatial x 4 band windows)
 _HYPERLEAF = (48, 352, 204)
@@ -486,10 +528,11 @@ SERIES_MODES["rices90"] = {
         "pixels for 2p = 128)", (21, 17, 64), drop_invalid=True),
     "spatio_spectral": SeriesMode(
         "spatio_spectral", _spatio_spectral, ("H", "W", "B"),
-        {"window": (0.5, 0.5), "step": (0.5, 0.5), "n_windows": None, "band_window": 16,
-         "band_step": 16, "band_n_windows": None},
-        "4 quadrants of the grain box x windows of 16 bands, spatial-major", (21, 17, 64),
-        drop_invalid=True),
+        {"window": (0.5, 1.0), "step": (0.5, 1.0), "n_windows": None, "band_window": 32,
+         "band_step": 32, "band_n_windows": None},
+        "2 halves of the grain box along its rows, the long axis of the grain (one shared row "
+        "when the height is odd) x 2 windows of 32 binned bands (no overlap), spatial-major",
+        (21, 17, 64), drop_invalid=True),
 }
 # ---------------------------------------------------------------------------
 # HyperPistachio (HyperPistachioDataset.structured_raw: the cube cropped to the pistachio,
@@ -590,25 +633,107 @@ SERIES_MODES["cpazmal"] = {
 }
 
 # ---------------------------------------------------------------------------
-# AIR-PolSAR-Seg cells with real variables (structured_raw of the loader: log-amplitudes of
-# the channels, then the absolute derivatives of their mean along rows and columns). No
-# complex covariance. S1SLC_CVDL, ATRNet-STAR and MSTAR have no series mode for now.
+# AIR-PolSAR-Seg: polarimetric descriptors of imagettes (AIRPolSARSegDataset.descriptors,
+# spdnet_datasets.sar.polsar_descriptors): the source is the grid (R, C, p) of the descriptor
+# vectors of the imagettes of a cell, standardised on the training imagettes; a token is a
+# square window of the cell and its observations are the imagettes entirely inside it.
+# S1SLC_CVDL, ATRNet-STAR and MSTAR have no series mode.
 
-_SAR_TEXTURE = ("variables = the log-amplitudes of the {c}, then |d/dx| and |d/dy| of their "
-                "mean (p = {p}), each standardised on the training patches")
-
-
-def _sar_grid(n, size, shape, channels, loader_defaults):
-    return {"spatial": SeriesMode(
-        "spatial", _spatial, ("H", "W", "F"),
-        {"window": (size, size), "step": (size, size), "n_windows": None, "n_channels": None},
-        f"{n} x {n} windows of {size} x {size} pixels, row-major; "
-        + _SAR_TEXTURE.format(c=channels, p=shape[-1]), shape, standardize="last",
-        loader_defaults={"return_raw": True, **loader_defaults})}
+#: Imagette size and step (pixels) of each descriptor set (polsar_descriptors.SETTINGS).
+_AIR_IMAGETTES = {"p16": (8, 4), "p48": (16, 8)}
 
 
-SERIES_MODES["air_polsar_seg"] = _sar_grid(8, 64, (512, 512, 6),
-                                           "4 polarisations (HH, HV, VH, VV)", {"cell": 512})
+def _imagette_windows(kind):
+    size, istep = _AIR_IMAGETTES[kind]
+
+    def _imagette_windows(x, *, token, token_step=None):
+        """Windows of ``token`` pixels (step ``token_step``, default ``token``) on the grid of
+        imagette descriptors ``x`` (R, C, p), row-major; observations = the imagettes
+        entirely inside the window. Positions are in imagette-grid units."""
+        token_step = token_step or token
+        if (token - size) % istep or token_step % istep or token < size:
+            raise ValueError(f"token ({token}) and token_step ({token_step}) must fit the "
+                             f"imagettes of {size} px at step {istep}")
+        w, st = (token - size) // istep + 1, token_step // istep
+        return tok.spatial(x, (w, w), (st, st))
+
+    return _imagette_windows
+
+
+def _air_p16(ds, i):
+    return ds.descriptors(i, "p16")
+
+
+def _air_p48(ds, i):
+    return ds.descriptors(i, "p48")
+
+
+SERIES_MODES["air_polsar_seg"] = {
+    "descriptors_p16": SeriesMode(
+        "descriptors_p16", _imagette_windows("p16"), ("H", "W", "F"),
+        {"token": 32, "token_step": 32},
+        "cells of 128 px: 4 x 4 tokens of 32 x 32 px (no overlap), row-major; observations = "
+        "the 49 imagettes of 8 x 8 px (step 4) inside the token; variables = 16 polarimetric "
+        "descriptors (dB statistics of HH, X = (HV + VH) / 2 and VV, ratios, SPAN, GLCM of "
+        "SPAN, HH-VV correlation), standardised on the training imagettes",
+        (31, 31, 16), estimator="ledoit_wolf", standardize="last", source=_air_p16,
+        loader_defaults={"cell": 128, "return_raw": True}),
+    "descriptors_p48": SeriesMode(
+        "descriptors_p48", _imagette_windows("p48"), ("H", "W", "F"),
+        {"token": 128, "token_step": 128},
+        "cells of 256 px: 2 x 2 tokens of 128 x 128 px (no overlap), row-major; observations "
+        "= the 225 imagettes of 16 x 16 px (step 8) inside the token; variables = 48 "
+        "descriptors (intensity statistics, ratios, SPAN, GLCM of 4 channels, Gabor energy, "
+        "pixel correlations), standardised on the training imagettes",
+        (31, 31, 48), estimator="ledoit_wolf", standardize="last", source=_air_p48,
+        loader_defaults={"cell": 256, "return_raw": True}),
+}
+# ---------------------------------------------------------------------------
+# AVIRIS-C California (AVIRISCAMultilabelDataset.structured_raw: (14 dates, 32, 32, 155 bands)
+# reflectance, dates without a loader covariance all NaN): scenario "pure" (one class >= 75 %
+# of the window in every year), windows with at least 10 valid dates, the 4 developed classes
+# merged (each of them is missing from a fold otherwise). A token with fewer than 2p distinct
+# pixel rows is masked (duplicated or resampled pixels).
+
+_AVIRIS_DEVELOPED = dict.fromkeys(("developed_high", "developed_low", "developed_medium",
+                                   "developed_open"), "developed")
+_AVIRIS = {"mode": "series", "scenario": "pure", "min_dates": 10,
+           "merge_classes": _AVIRIS_DEVELOPED}
+_AVIRIS_ALLOWED = {"scenario": ("pure",), "mode": ("series",)}
+
+
+def _date_blocks(x, *, blocks=2, band_step=2):
+    """Date-major: the ``blocks x blocks`` spatial blocks of each date of ``x`` (T, H, W, B),
+    one band in ``band_step``; observations = the pixels of the block."""
+    xb = x[..., ::band_step]
+    T, H, W, _ = xb.shape
+    size = (H // blocks, W // blocks)
+    obs, pos = [], []
+    for t in range(T):
+        for o, (r, c, _) in zip(*tok.spatial(xb[t], size, size), strict=True):
+            obs.append(o)
+            pos.append([(t, t + 1), r, c, (0, x.shape[-1])])
+    return obs, pos
+
+
+SERIES_MODES["aviris_ca_ml"] = {
+    "dates": SeriesMode(
+        "dates", _temporal, ("T", "H", "W", "B"),
+        {"window": 1, "step": 1, "n_windows": None, "n_channels": None, "cover": False},
+        "one token per date (14, no overlap): covariance of the 155 bands over the valid "
+        "pixels of the window; a date without a loader covariance (padding, failed QC) is a "
+        "masked token", (14, 32, 32, 155), family="temporal", estimator="ledoit_wolf",
+        drop_invalid=True, count_distinct=True, loader_defaults=_AVIRIS,
+        allowed=_AVIRIS_ALLOWED),
+    "dates_blocks": SeriesMode(
+        "dates_blocks", _date_blocks, ("T", "H", "W", "B"),
+        {"blocks": 2, "band_step": 2},
+        "date-major: each date x 2 x 2 blocks of 16 x 16 pixels (no overlap), one band in two "
+        "(p = 78); observations = the valid pixels of the block", (14, 32, 32, 155),
+        estimator="ledoit_wolf", drop_invalid=True, count_distinct=True,
+        loader_defaults=_AVIRIS, allowed=_AVIRIS_ALLOWED),
+}
+
 # ---------------------------------------------------------------------------
 # EEG epochs (MOABBCovariances.structured_raw: (T, C)) and fMRI scans
 # (NilearnConnectomes.structured_raw: (T, regions)); no loader name: pass an instance. One

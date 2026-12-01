@@ -121,9 +121,9 @@ def test_every_registered_mode_meets_its_rules():
             assert mode.family in ("temporal", "vision")
             if not mode.allow_small_n:  # documented derogations (R23 large p) only
                 assert n_t >= mode.min_n_over_p * p, (name, mode.name, n_t, p)
-            # user's choices: 8 x 8 grid (AIR-PolSAR), every 32 x 32 window of a pistachio
-            # (20 to 71 per nut)
-            if (name, mode.name) not in (("air_polsar_seg", "spatial"),
+            # user's choices: every 32 x 32 window of a pistachio (20 to 71 per nut), the 14
+            # dates x 4 blocks of AVIRIS (T = 56, as the transformer study)
+            if (name, mode.name) not in (("aviris_ca_ml", "dates_blocks"),
                                          ("hyperpistachio", "inner_windows")):
                 assert 4 <= S <= 32, (name, mode.name, S)
 

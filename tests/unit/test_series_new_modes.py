@@ -4,11 +4,13 @@ import numpy as np
 import pytest
 
 from spdnet_datasets.manager import DatasetManager
+from spdnet_datasets.sar import polsar_descriptors as polsar
 from spdnet_datasets.sar._common import log_amplitude, texture_features, tuzel_features
 from spdnet_datasets.sar.cpazmal import pair_dates
 from spdnet_datasets.series import CovarianceSeries, get_mode
 from spdnet_datasets.series import dataset as series_dataset
 from spdnet_datasets.series.modes import (
+    _AIR_IMAGETTES,
     SERIES_MODES,
     _date_windows,
     _p_windows,
@@ -73,13 +75,150 @@ def test_tuzel_features():
     np.testing.assert_allclose(f[..., 7:], np.broadcast_to([np.cos(0.3), np.sin(0.3)], (H, W, 2)))
 
 
-def test_sar_grid_nominal():
-    mode = SERIES_MODES["air_polsar_seg"]["spatial"]
-    S, p, n_t = mode.nominal()
-    assert (S, p) == (64, 6)
-    side = mode.defaults["window"][0]
-    assert n_t == side * side and mode.loader_defaults["return_raw"] is True
-    assert mode.standardize == "last"
+def test_air_descriptor_modes_nominal():
+    p16 = SERIES_MODES["air_polsar_seg"]["descriptors_p16"]
+    p48 = SERIES_MODES["air_polsar_seg"]["descriptors_p48"]
+    # cells of 128 px: 4 x 4 tokens of 32 px, 49 imagettes of 8 px (step 4) each
+    assert p16.nominal() == (16, 16, 49) and p16.loader_defaults["cell"] == 128
+    # cells of 256 px: 2 x 2 tokens of 128 px, 225 imagettes of 16 px (step 8) each
+    assert p48.nominal() == (4, 48, 225) and p48.loader_defaults["cell"] == 256
+    for mode in (p16, p48):
+        assert mode.standardize == "last" and mode.estimator == "ledoit_wolf"
+        assert mode.overlap() == {"H": 0.0, "W": 0.0}
+    # option (b): 3 x 3 tokens of 64 px at step 32 (50 % overlap), 225 imagettes each
+    assert p16.nominal(token=64, token_step=32) == (9, 16, 225)
+    with pytest.raises(ValueError, match="must fit the imagettes"):
+        p16.nominal(token=30)
+    # the imagettes of the tokenizers are those of the descriptors
+    assert {k: (v["size"], v["step"]) for k, v in polsar.SETTINGS.items()} == _AIR_IMAGETTES
+    assert len(polsar.P16) == 16 and len(polsar.P48) == 48
+    assert "r_VV/HH" not in polsar.P16 + polsar.P48  # = X/HH - X/VV in dB: rank-deficient
+
+
+def test_polsar_descriptors_on_a_synthetic_cell():
+    rng = np.random.default_rng(0)
+    amp = rng.rayleigh(300.0, size=(64, 64, 4))
+    amp[0, 0] = 0.0  # zero amplitudes: floored at 1 before dB
+    for kind, R in (("p16", 15), ("p48", 7)):
+        d = polsar.imagette_descriptors(amp, kind)
+        assert d.shape == (R, R, 16 if kind == "p16" else 48) and np.isfinite(d).all()
+    names = polsar.P16
+    d = polsar.imagette_descriptors(amp, "p16")
+    # imagette (1, 2): rows 4..12, columns 8..16
+    sl = amp[4:12, 8:16] ** 2
+    hh_db = 10 * np.log10(np.maximum(sl[..., 0], 1))
+    assert d[1, 2, names.index("mdB_HH")] == pytest.approx(hh_db.mean())
+    assert d[1, 2, names.index("sdB_HH")] == pytest.approx(hh_db.std())
+    x = (sl[..., 1] + sl[..., 2]) / 2
+    assert d[1, 2, names.index("r_X/HH")] == pytest.approx(
+        10 * np.log10(x.mean() / sl[..., 0].mean()))
+    # reciprocal channels (HV = VH) and HH = VV: ratio 0 dB, correlations 1
+    same = amp.copy()
+    same[..., 2], same[..., 3] = same[..., 1], same[..., 0]
+    e = polsar.imagette_descriptors(same, "p48")
+    np.testing.assert_allclose(e[..., polsar.P48.index("r_HV/VH")], 0.0, atol=1e-12)
+    np.testing.assert_allclose(e[..., polsar.P48.index("rho_HV_VH")], 1.0)
+    np.testing.assert_allclose(e[..., polsar.P48.index("rho_HH_VV")], 1.0)
+    # a constant cell stays finite (zero correlations, GLCM correlation 1)
+    flat = polsar.imagette_descriptors(np.full((32, 32, 4), 100.0), "p48")
+    assert np.isfinite(flat).all()
+    assert (flat[..., polsar.P48.index("rho_HH_VV")] == 0).all()
+    assert (flat[..., polsar.P48.index("glcm_cor_SPAN")] == 1).all()
+    with pytest.raises(ValueError, match="kind"):
+        polsar.imagette_descriptors(amp, "p32")
+    with pytest.raises(ValueError, match="HH, HV, VH, VV"):
+        polsar.imagette_descriptors(amp[..., :3], "p16")
+
+
+def test_polsar_glcm_and_gabor_match_scikit_image():
+    skf = pytest.importorskip("skimage.feature")
+    skfilt = pytest.importorskip("skimage.filters")
+    rng = np.random.default_rng(1)
+    q = rng.integers(0, 16, size=(6, 8, 8))
+    angles = [0, np.pi / 4, np.pi / 2, 3 * np.pi / 4]
+    i, j = np.meshgrid(np.arange(16), np.arange(16), indexing="ij")
+    ref = []
+    for im in q:
+        P = skf.graycomatrix(im.astype(np.uint8), [1], angles, levels=16, symmetric=True,
+                             normed=True)[:, :, 0, :]
+        props = []
+        for a in range(4):
+            g = P[:, :, a]
+            mi, mj = (g * i).sum(), (g * j).sum()
+            si, sj = np.sqrt((g * (i - mi) ** 2).sum()), np.sqrt((g * (j - mj) ** 2).sum())
+            props.append([(g * (i - j) ** 2).sum(), -(g[g > 0] * np.log(g[g > 0])).sum(),
+                          (g / (1 + (i - j) ** 2)).sum(),
+                          (g * (i - mi) * (j - mj)).sum() / (si * sj)])
+        ref.append(np.mean(props, 0))
+    np.testing.assert_allclose(polsar.glcm_properties(q, 16), ref, atol=1e-12)
+    for f in (0.1, 0.25):
+        for t in angles:
+            np.testing.assert_allclose(polsar.gabor_kernel(f, theta=t),
+                                       skfilt.gabor_kernel(f, theta=t), atol=1e-15)
+
+
+def test_birdset_modes_use_a_15_s_excerpt():
+    temporal = SERIES_MODES["birdset_xcm"]["temporal"]
+    st = SERIES_MODES["birdset_xcm"]["spectro_temporal"]
+    for mode in (temporal, st):
+        assert mode.loader_defaults["crop_s"] == 15 and mode.estimator == "ledoit_wolf"
+    assert temporal.nominal() == (14, 20, 124)  # 2 s windows, step 62, end not padded
+    assert st.nominal() == (32, 16, 208)  # 8 windows of 208 frames x 4 bands
+    assert temporal.overlap() == {"T": 0.5}
+    assert st.overlap() == {"T": 0.5, "F": 0.0}
+    # a fixed window: a 5 s recording keeps windows of 208 frames (2 windows x 4 bands)
+    obs, _ = st.tokenize(np.zeros((310, 64)), **st.defaults)
+    assert len(obs) == 8 and all(len(o) == 208 for o in obs)
+
+
+def test_spatio_spectral_modes_with_larger_p():
+    expected = {"kaggle_wheat": (12, 48, 256), "uav": (8, 32, 120),
+                "placenta": (8, 24, 144), "rices90": (4, 32, 187)}
+    for name, nominal in expected.items():
+        assert SERIES_MODES[name]["spatio_spectral"].nominal() == nominal, name
+    starts = {"kaggle_wheat": [0, 30, 59], "uav": [0, 23, 45, 68], "placenta": [0, 13],
+              "rices90": [0, 32]}
+    for name, want in starts.items():
+        mode = SERIES_MODES[name]["spatio_spectral"]
+        _, pos = mode.tokenize(np.zeros(mode.example_shape), **mode.defaults)
+        assert sorted({p[2][0] for p in pos}) == want, name
+    # rices90: halves along the rows (the long axis of the grain), every column
+    mode = SERIES_MODES["rices90"]["spatio_spectral"]
+    _, pos = mode.tokenize(np.zeros((44, 14, 64)), **mode.defaults)
+    assert sorted({p[0] for p in pos}) == [(0, 22), (22, 44)]
+    assert {p[1] for p in pos} == {(0, 14)}
+    # gsoff and chikusei keep their former spatio_spectral mode
+    assert SERIES_MODES["gsoff"]["spatio_spectral"].defaults["band_window"] == 16
+
+
+def test_aviris_modes_nominal_and_restrictions():
+    dates = SERIES_MODES["aviris_ca_ml"]["dates"]
+    blocks = SERIES_MODES["aviris_ca_ml"]["dates_blocks"]
+    assert dates.nominal() == (14, 155, 1024) and dates.family == "temporal"
+    assert blocks.nominal() == (56, 78, 256) and blocks.family == "vision"
+    for mode in (dates, blocks):
+        assert mode.count_distinct and mode.drop_invalid and mode.estimator == "ledoit_wolf"
+        assert mode.allowed == {"scenario": ("pure",), "mode": ("series",)}
+        assert mode.loader_defaults["min_dates"] == 10
+        assert set(mode.loader_defaults["merge_classes"].values()) == {"developed"}
+    # date-major: the 4 blocks of date 0, then of date 1...
+    x = np.arange(2 * 4 * 4 * 3, dtype=float).reshape(2, 4, 4, 3)
+    obs, pos = blocks.tokenize(x, blocks=2, band_step=2)
+    assert [p[0] for p in pos] == [(0, 1)] * 4 + [(1, 2)] * 4
+    assert [(p[1], p[2]) for p in pos[:2]] == [((0, 2), (0, 2)), ((0, 2), (2, 4))]
+    np.testing.assert_array_equal(obs[5], x[1, 0:2, 2:4][..., ::2].reshape(-1, 2))
+    with pytest.raises(ValueError, match="only defined for scenario"):
+        CovarianceSeries("aviris_ca_ml", "dates", loader_kwargs={"scenario": "stable"})
+
+
+def test_tokens_with_too_few_distinct_rows_are_masked():
+    rng = np.random.default_rng(0)
+    X = rng.standard_normal((6, 3))
+    dup = np.repeat(X, 4, axis=0)  # 24 rows, 6 distinct, p = 3: 2p = 6
+    assert series_dataset._estimate(dup, "ledoit_wolf", 6)[0] is not None
+    assert series_dataset._estimate(dup, "ledoit_wolf", 7)[0] is not None  # 24 rows
+    C, _, n = series_dataset._estimate(dup, "ledoit_wolf", 7, distinct=True)
+    assert C is None and n == 24  # 6 distinct rows < 7
 
 
 def test_p_windows_rules():
@@ -172,10 +311,11 @@ def test_source_key_covers_the_mode_loader_settings():
         def __len__(self):
             return 2
 
-    a = series_dataset._source_key(L(), SERIES_MODES["air_polsar_seg"]["spatial"])
+    mode = SERIES_MODES["air_polsar_seg"]["descriptors_p16"]
+    a = series_dataset._source_key(L(), mode)
     b = L()
     b.cell = 256
-    assert a != series_dataset._source_key(b, SERIES_MODES["air_polsar_seg"]["spatial"])
+    assert a != series_dataset._source_key(b, mode)
 
 
 def test_sar_modes_are_registered_loaders():
@@ -304,7 +444,8 @@ REGISTRY = {
     "deephsfruit": ["spectral", "spatio_spectral"],
     "pol_insar_island": ["spatial"],
     "cpazmal": ["dates_both"],
-    "air_polsar_seg": ["spatial"],
+    "air_polsar_seg": ["descriptors_p16", "descriptors_p48"],
+    "aviris_ca_ml": ["dates", "dates_blocks"],
     "moabb": ["temporal"],
     "nilearn": ["temporal"],
 }
