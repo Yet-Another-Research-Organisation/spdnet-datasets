@@ -23,7 +23,10 @@ from .modes import get_mode
 __all__ = ["CovarianceSeries", "collate_series"]
 
 SUBSETS = (None, "train", "val", "test")
-LOADER_ESTIMATOR_FIXED = {"deephsfruit"}  # given covariances: no estimator choice
+# loaders built by name with their own default estimator (SCM) rather than Ledoit-Wolf:
+# DeepHS-Fruit recomputes its 224 x 224 covariances from the raw cubes (n >> 2p, no sample
+# lost), and Ledoit-Wolf would only rebuild that costly loader cache
+LOADER_ESTIMATOR_FIXED = {"deephsfruit"}
 # adapters built from objects (a MOABB dataset and paradigm, a nilearn fetcher): instances only
 ADAPTERS = {"MOABBCovariances": "moabb", "NilearnConnectomes": "nilearn"}
 # loaders built by name store the samples their preprocessing drops for a global n < 2p (the

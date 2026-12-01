@@ -14,7 +14,7 @@ default parameters, chosen by rules only (no benchmark):
 Every default can be overridden: ``CovarianceSeries(name, mode, **params)``.
 
 Importing this module reads no data and imports no loader (the documentation builds the
-tables of :doc:`/datasets/series_overview` from it).
+tables of :doc:`/series/index` from it).
 """
 
 from collections.abc import Callable
@@ -570,7 +570,7 @@ SERIES_MODES["hyperpistachio"] = {
         {"window": 32, "step": 16, "decimate": 6},
         "windows of 32 x 32 pixels (step 16) entirely inside the pistachio, one band in 6 "
         "(p = 77): 20 to 71 tokens per nut (median 49); classification tasks only",
-        (128, 128, 462), loader_defaults={"unit": "pistachio"},
+        (128, 280, 462), loader_defaults={"unit": "pistachio"},
         allowed={"task": ("coarse", "fine")}),
 }
 
@@ -579,13 +579,13 @@ SERIES_MODES["deephsfruit"] = {
         "spectral", _spectral, ("H", "W", "B"),
         {"band_window": 16, "band_step": 8, "n_windows": None, "cover": True},
         "window of 16 bands (step 8, T = 27); observations = the fruit pixels",
-        (180, 140, 224), drop_invalid=True,
+        (250, 192, 224), drop_invalid=True,
         loader_defaults={"classification_mode": "ripeness"}),
     "spatio_spectral": SeriesMode(
         "spatio_spectral", _spatio_spectral, ("H", "W", "B"),
         {"window": (0.5, 0.5), "step": (0.5, 0.5), "n_windows": None, "band_window": 32,
          "band_step": 32, "band_n_windows": None},
-        "4 quadrants of the fruit box x windows of 32 bands, spatial-major", (180, 140, 224),
+        "4 quadrants of the fruit box x windows of 32 bands, spatial-major", (250, 192, 224),
         drop_invalid=True, loader_defaults={"classification_mode": "ripeness"}),
 }
 
