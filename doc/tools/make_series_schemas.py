@@ -1,18 +1,30 @@
-"""Draw the covariance-series diagrams of the dataset pages (no data needed).
+"""Draw the covariance-series diagrams (no data needed).
 
 For every dataset and mode of :data:`spdnet_datasets.series.SERIES_MODES`, the mode cuts a
-zero sample of its ``example_shape`` and the figure shows
+sample of its ``example_shape`` and the diagram shows exactly the token positions the code
+returns:
 
-1. the raw sample with its axes (a rectangle for ``T x F``, a box for three axes or for the
-   first three of four), the token windows coloured in series order (one hue per outer
-   window and lighter steps for the inner windows of a product mode, a single-hue ramp
-   otherwise; token 1 filled, token S numbered);
-2. one token: ``n_t`` observations of ``p`` variables, and its ``p x p`` covariance;
-3. the resulting ``S x p x p`` series.
+- the sample as a box (oblique projection; a 2-D sample is a flat slab), its three drawn
+  axes named as in :mod:`series_layout` (``Nx``, ``Ny``, ``T``, ``C``, ``J``), each edge and
+  label coloured by its role: variables of the covariance (p, blue), observations of a
+  token (n_t, orange), token axis (S, green: one index per token);
+- every token window as a thin outline and one token highlighted (filled);
+- next to every cut axis, its windows as green bars numbered along the axis (the series
+  order when one axis is cut; the caption gives the order of a product of windows);
+- parts of an axis that no token uses, hatched (end not covered, joints not used);
+- on the front face, a real sample in transparency (``series_sample[_<mode>].png``, written
+  by ``make_series_samples.py`` on a machine that holds the data);
+- on the right, the highlighted token: ``n_t`` observations of ``p`` variables, its
+  ``p × p`` covariance and the ``S × p × p`` series; a caption gives S, p, n_t, the overlap
+  and the series order.
+
+Long axes are drawn on a compressed scale (drawn length grows with the logarithm of the
+size, so it stays monotone), positions are linear within an axis, and the labels give the
+true sizes. HyperPistachio windows depend on the nut: its diagram tokenizes the nut mask of
+the sample image.
 
 Output: ``doc/_static/figures/<page>/series_<mode>.png`` and ``series_<mode>_dark.png``,
-embedded by the ``dataset-figure`` directive. Colours: the palette and surfaces of
-``figures_io.py`` (same as the other figures)::
+embedded by the ``dataset-figure`` directive::
 
     PYTHONPATH=src python doc/tools/make_series_schemas.py            # every dataset
     PYTHONPATH=src python doc/tools/make_series_schemas.py esc50       # some of them
@@ -22,276 +34,483 @@ from __future__ import annotations
 
 import argparse
 import io
+import math
 import sys
 from pathlib import Path
 
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from figures_io import LIGHT_TO_DARK, THEMES  # noqa: E402
+import series_layout as L  # noqa: E402
+from figures_io import THEMES  # noqa: E402
 
 DOC = Path(__file__).resolve().parents[1]
 OUT = DOC / "_static" / "figures"
 PAGES = {"uav": "uav_hsi_crop"}
-PALETTE = list(LIGHT_TO_DARK)  # categorical order of the dataviz palette (light steps)
-AXIS_NAMES = {
-    "audio": {"T": "frames", "F": "MFCC / log-mel bands"},
-    "radar": {"T": "time", "F": "Doppler bins"},
-    "hsi": {"H": "rows", "W": "columns", "B": "bands"},
-    "skeleton": {"T": "frames", "J": "joints", "C": "x, y, z"},
-    "sits": {"T": "dates / periods", "N": "parcel pixels", "B": "variables"},
-    "sar": {"H": "rows", "W": "columns", "F": "log-powers"},
-    "sar_desc": {"H": "imagette rows", "W": "imagette columns", "F": "descriptors"},
-    "aviris": {"T": "dates", "H": "rows", "W": "columns", "B": "bands"},
-    "sar_dates": {"T": "dates", "N": "block pixels", "P": "polarisations"},
-    "eeg": {"T": "time samples", "C": "channels"},
-    "fmri": {"T": "volumes", "R": "regions"},
-}
-FAMILY_OF = {"esc50": "audio", "gtzan": "audio", "birdset_xcm": "audio", "ci4r": "radar",
-             "mvdoppler": "radar", "dopnet": "radar", "ntu120": "skeleton",
-             "pastis_r": "sits", "pol_insar_island": "sar", "cpazmal": "sar_dates",
-             "air_polsar_seg": "sar_desc", "moabb": "eeg",
-             "nilearn": "fmri", "aviris_ca_ml": "aviris"}
-# drawing axes of a 3-axis sample: (horizontal, vertical, depth)
-LAYOUT3 = {"hsi": (1, 0, 2), "sar": (1, 0, 2), "sar_desc": (1, 0, 2), "sits": (0, 1, 2),
-           "sar_dates": (0, 1, 2), "skeleton": (0, 1, 2), "aviris": (0, 1, 2)}
+ANGLE = math.radians(35)  # depth direction
+DEPTH = 0.5  # drawn depth per unit of compressed length
+SLAB = 0.32  # depth of a 2-D sample
+ROW = 0.21  # spacing of the window bars
+W_CANVAS, H_CANVAS = 16.0, 6.4
+
+
+def _fmt(n):
+    return f"{int(n):,}".replace(",", " ")
 
 
 def _rgb(c):
     c = c.lstrip("#")
-    return np.array([int(c[i:i + 2], 16) / 255 for i in (0, 2, 4)])
+    return tuple(int(c[i:i + 2], 16) / 255 for i in (0, 2, 4))
 
 
-def _mix(c, surface, t):
-    """Colour ``c`` moved a fraction ``t`` towards the surface (lighter steps)."""
-    return tuple((1 - t) * _rgb(c) + t * _rgb(surface))
+def _length(n):
+    """Compressed, monotone drawn length of an axis of ``n`` positions."""
+    return 1.0 + 1.3 * math.log10(max(n, 1))
 
 
-def _intervals(pos):
-    """Per axis: (start, stop), or a list of indices (a set of joints)."""
-    return [p if isinstance(p, list) else tuple(p) for p in pos]
+def _runs(v):
+    """``(start, stop)`` spans of one axis position; a list of indices -> runs."""
+    if not isinstance(v, list):
+        return [tuple(int(a) for a in v)]
+    out = []
+    for i in sorted(v):
+        if out and out[-1][1] == i:
+            out[-1] = (out[-1][0], i + 1)
+        else:
+            out.append((i, i + 1))
+    return out
 
 
-def _lanes(positions, colours, axis):
-    """Distinct windows along ``axis`` in series order, with the colour of their first token;
-    empty when the axis is not cut."""
-    seen = {}
-    for p, col in zip(positions, colours, strict=True):
-        v = p[axis]
-        if isinstance(v, list):
-            return []
-        seen.setdefault(tuple(v), col)
-    return list(seen.items()) if len(seen) > 1 else []
+def _union(spans):
+    out = []
+    for a, b in sorted(spans):
+        if out and a <= out[-1][1]:
+            out[-1] = (out[-1][0], max(b, out[-1][1]))
+        else:
+            out.append((a, b))
+    return out
 
 
-def token_colours(positions, theme):
-    """Colour of each token: hue per outer window, lighter steps for the inner ones."""
-    surface = THEMES[theme]["surface"]
-    pal = [LIGHT_TO_DARK[c] if theme == "dark" else c for c in PALETTE]
-    pos = [_intervals(p) for p in positions]
-    varying = [a for a in range(len(pos[0])) if len({str(p[a]) for p in pos}) > 1]
-    if len(pos) > 1 and len(varying) > 1:  # product mode: the axis that changes first is inner
-        inner = next(a for a in varying if str(pos[1][a]) != str(pos[0][a]))
-        outer = [a for a in varying if a != inner]
-        keys = [tuple(str(p[a]) for a in outer) for p in pos]
-        groups = list(dict.fromkeys(keys))
-        n_inner = max(keys.count(k) for k in groups)
-        colours, seen = [], {}
-        for k in keys:
-            j = seen.get(k, 0)
-            seen[k] = j + 1
-            colours.append(_mix(pal[groups.index(k) % len(pal)], surface,
-                                0.45 * j / max(n_inner - 1, 1)))
-        return colours
-    n = len(pos)
-    return [_mix(pal[0], surface, 0.45 * (1 - k / max(n - 1, 1))) for k in range(n)]
+def _rows(windows):
+    """Greedy rows so that overlapping or touching windows never share a row."""
+    ends, rows = [], []
+    for w in windows:
+        a, b = w[0][0], w[-1][1]
+        for r, e in enumerate(ends):
+            if a >= e:
+                ends[r] = b
+                rows.append(r)
+                break
+        else:
+            ends.append(b)
+            rows.append(len(ends) - 1)
+    return rows
 
 
-def _spans(v):
-    """``(start, stop)`` spans of one axis position (one per index for a set of indices)."""
-    return [(i, i + 1) for i in v] if isinstance(v, list) else [tuple(v)]
+class Axis:
+    """One drawn axis: its registry axes, size, name, role and the span of every token."""
+
+    def __init__(self, letters, mode, shape, positions, name, var_letters):
+        self.letters = letters
+        idx = [mode.axes.index(a) for a in letters]
+        names = L.axis_names(name, mode)
+        if len(idx) == 1:
+            k = idx[0]
+            self.size = shape[k]
+            self.label, self.meaning = names[letters[0]]
+            spans = [_runs(p[k]) for p in positions]
+            pooled = mode.defaults.get("n_channels")
+            if pooled and k == len(mode.axes) - 1 and pooled < self.size:
+                f = self.size / pooled  # positions refer to the pooled channels
+                spans = [[(round(a * f), round(b * f)) for a, b in s] for s in spans]
+                self.meaning += f", pooled into {pooled}"
+        else:  # several axes drawn as one (AVIRIS Ny x Nx): blocks taken one after another
+            self.size = int(np.prod([shape[k] for k in idx]))
+            self.label = "·".join(names[a][0] for a in letters)
+            dims = " × ".join(str(shape[k]) for k in idx)
+            self.meaning = f"pixels ({dims}, block by block)"
+            keys = [tuple(tuple(p[k]) for k in idx) for p in positions]
+            distinct = sorted(set(keys))
+            seg = self.size // len(distinct)
+            spans = [[(distinct.index(key) * seg, (distinct.index(key) + 1) * seg)]
+                     for key in keys]
+        self.spans = spans
+        windows = sorted({tuple(s) for s in spans})
+        self.windows = windows if len(windows) > 1 else []
+        unit = bool(self.windows) and all(b - a == 1 for s in spans for a, b in s)
+        variable = any(a in var_letters for a in letters)
+        self.role = "S" if unit else ("p" if variable else "n")
+        self.cut = bool(self.windows)
+        gaps, at = [], 0
+        for a, b in _union([r for s in spans for r in s]):
+            if a > at:
+                gaps.append((at, a))
+            at = b
+        if at < self.size:
+            gaps.append((at, self.size))
+        self.gaps = gaps
+
+    def text(self):
+        return f"{self.label} = {_fmt(self.size)} {self.meaning}"
 
 
-def _draw_2d(ax, mode, shape, positions, colours, t, names, box):
-    from matplotlib.patches import Rectangle
+class Box:
+    """Oblique projection of a box of drawn lengths (lx, ly, lz) at (x0, y0)."""
 
-    x0, y0, W, H = box
-    nT, nF = shape[:2]
-    a0, a1 = mode.axes[:2]
-    # variables after pooling: the size the positions refer to
-    pooled_F = nF if isinstance(positions[0][1], list) else max(p[1][1] for p in positions)
-    ax.add_patch(Rectangle((x0, y0), W, H, facecolor=t["mid"], edgecolor=t["muted"], lw=0.8))
+    def __init__(self, x0, y0, lx, ly, lz, axes, down):
+        self.x0, self.y0, self.l = x0, y0, (lx, ly, lz)
+        self.axes, self.down = axes, down
 
-    def rects(p):
-        (a, b) = _spans(p[0])[0]
-        return [(x0 + W * a / nT, y0 + H * (1 - d / pooled_F), W * (b - a) / nT,
-                 H * (d - c) / pooled_F) for c, d in _spans(p[1])]
+    def pt(self, u, v, w):
+        """Point at fractions (u, v, w) of the x, y and z axes (v = 0 at the bottom)."""
+        lx, ly, lz = self.l
+        return (self.x0 + u * lx + w * lz * math.cos(ANGLE),
+                self.y0 + v * ly + w * lz * math.sin(ANGLE))
 
-    for k, (p, col) in enumerate(zip(positions, colours, strict=True)):
-        for x, y, w, h in rects(p):
-            ax.add_patch(Rectangle((x, y), w, h, facecolor=(*col, 0.55 if k == 0 else 0.16),
-                                   edgecolor=col, lw=1.0 if k == 0 else 0.6))
-    for k in (0, len(positions) - 1):
-        x, y, w, h = rects(positions[k])[0]
-        ax.text(x + w / 2, y + h / 2, "1" if k == 0 else f"S={len(positions)}", ha="center",
-                va="center", fontsize=8, color=t["ink"], fontweight="bold")
-    for k, ((a, b), col) in enumerate(_lanes(positions, colours, 0)):  # windows along axis 0
-        y = y0 - 0.12 - 0.13 * (k % 2)
-        ax.plot([x0 + W * a / nT, x0 + W * b / nT], [y, y], color=col, lw=2.2,
-                solid_capstyle="butt")
-    for k, ((a, b), col) in enumerate(_lanes(positions, colours, 1)):  # windows along axis 1
-        x = x0 - 0.12 - 0.13 * (k % 2)
-        ax.plot([x, x], [y0 + H * (1 - a / pooled_F), y0 + H * (1 - b / pooled_F)], color=col,
-                lw=2.2, solid_capstyle="butt")
-    ax.annotate("", (x0 + W, y0 - 0.5), (x0, y0 - 0.5),
-                arrowprops={"arrowstyle": "->", "color": t["muted"], "lw": 0.8})
-    ax.text(x0 + W / 2, y0 - 0.57, f"{names[a0]} ({a0} = {nT})", ha="center", va="top",
-            fontsize=8, color=t["muted"])
-    label = f"{names[a1]} ({a1} = {nF}" + (f" → {pooled_F})" if pooled_F != nF else ")")
-    ax.text(x0 - 0.5, y0 + H / 2, label, ha="right", va="center", rotation=90, fontsize=8,
-            color=t["muted"])
+    def frac(self, k, a, b):
+        """Fractions of span (a, b) on drawn axis k (y measured from the bottom)."""
+        ax = self.axes[k]
+        n = ax.size if ax is not None else 1
+        lo, hi = a / n, b / n
+        if k == 1 and self.down:
+            lo, hi = 1 - hi, 1 - lo
+        return lo, hi
 
+    def faces(self, u, v, w):
+        """Front, top and right faces of the sub-box of fraction spans u, v, w."""
+        P = self.pt
+        return [[P(u[0], v[0], w[0]), P(u[1], v[0], w[0]), P(u[1], v[1], w[0]),
+                 P(u[0], v[1], w[0])],
+                [P(u[0], v[1], w[0]), P(u[1], v[1], w[0]), P(u[1], v[1], w[1]),
+                 P(u[0], v[1], w[1])],
+                [P(u[1], v[0], w[0]), P(u[1], v[0], w[1]), P(u[1], v[1], w[1]),
+                 P(u[1], v[1], w[0])]]
 
-def _draw_3d(ax, mode, shape, positions, colours, t, names, box, layout):
-    from matplotlib.patches import Polygon
+    def footprints(self, u, v, w):
+        """The sub-box of fraction spans u, v, w seen on the three visible faces of the
+        whole box (front, top, right)."""
+        P = self.pt
+        return [[P(u[0], v[0], 0), P(u[1], v[0], 0), P(u[1], v[1], 0), P(u[0], v[1], 0)],
+                [P(u[0], 1, w[0]), P(u[1], 1, w[0]), P(u[1], 1, w[1]), P(u[0], 1, w[1])],
+                [P(1, v[0], w[0]), P(1, v[0], w[1]), P(1, v[1], w[1]), P(1, v[1], w[0])]]
 
-    x0, y0, W, H = box
-    ih, iv, idp = layout
-    dx, dy = 1.1, 0.75  # depth direction
-    # depth = variables, possibly pooled: the size the positions refer to
-    depth = (shape[idp] if isinstance(positions[0][idp], list)
-             else max(p[idp][1] for p in positions))
-    sizes = [shape[ih], shape[iv], depth]
-
-    def pt(h, v, d):  # vertical axis drawn top-down (row 0 at the top)
-        return (x0 + W * h / sizes[0] + dx * d / sizes[2],
-                y0 + H * (1 - v / sizes[1]) + dy * d / sizes[2])
-
-    def faces(h0, h1, v0, v1, d0, d1):
-        return [[pt(h0, v0, d0), pt(h1, v0, d0), pt(h1, v1, d0), pt(h0, v1, d0)],   # front
-                [pt(h0, v0, d0), pt(h1, v0, d0), pt(h1, v0, d1), pt(h0, v0, d1)],   # top
-                [pt(h1, v0, d0), pt(h1, v1, d0), pt(h1, v1, d1), pt(h1, v0, d1)]]   # side
-
-    for f in faces(0, sizes[0], 0, sizes[1], 0, sizes[2]):
-        ax.add_patch(Polygon(f, closed=True, facecolor=t["mid"], edgecolor=t["muted"], lw=0.8))
-
-    def spans(p, axis):
-        v = p[axis]
-        if isinstance(v, list):  # set of indices: one span per index
-            return [(i, i + 1) for i in v]
-        return [tuple(v)]
-
-    for k, (p, col) in enumerate(zip(positions, colours, strict=True)):
-        for (h0, h1) in spans(p, ih):
-            for (v0, v1) in spans(p, iv):
-                d0, d1 = spans(p, idp)[0]
-                for f in faces(h0, h1, v0, v1, d0, d1):
-                    ax.add_patch(Polygon(f, closed=True,
-                                         facecolor=(*col, 0.6 if k == 0 else 0.13),
-                                         edgecolor=col, lw=0.9 if k == 0 else 0.5))
-    for k, ((a, b), col) in enumerate(_lanes(positions, colours, ih)):
-        (xa, ya), (xb, _) = pt(a, sizes[1], 0), pt(b, sizes[1], 0)
-        y = ya - 0.12 - 0.13 * (k % 2)
-        ax.plot([xa, xb], [y, y], color=col, lw=2.2, solid_capstyle="butt")
-    for k, ((a, b), col) in enumerate(_lanes(positions, colours, iv)):
-        (xa, ya), (_, yb) = pt(0, a, 0), pt(0, b, 0)
-        x = xa - 0.12 - 0.13 * (k % 2)
-        ax.plot([x, x], [ya, yb], color=col, lw=2.2, solid_capstyle="butt")
-    for k, ((a, b), col) in enumerate(_lanes(positions, colours, idp)):
-        (xa, ya), (xb, yb) = pt(sizes[0], sizes[1], a), pt(sizes[0], sizes[1], b)
-        off = 0.14 + 0.13 * (k % 2)
-        ax.plot([xa + off, xb + off], [ya - off * 0.4, yb - off * 0.4], color=col, lw=2.2,
-                solid_capstyle="butt")
-    first = positions[0]
-    (h0, h1), (v0, v1) = spans(first, ih)[0], spans(first, iv)[0]
-    cx, cy = pt((h0 + h1) / 2, (v0 + v1) / 2, spans(first, idp)[0][0])
-    ax.text(cx, cy, "1", ha="center", va="center", fontsize=8, color=t["ink"],
-            fontweight="bold")
-    a = mode.axes
-    ax.text(x0 + W / 2, y0 - 0.42, f"{names[a[ih]]} ({a[ih]} = {shape[ih]})", ha="center",
-            va="top", fontsize=8, color=t["muted"])
-    ax.text(x0 - 0.45, y0 + H / 2, f"{names[a[iv]]} ({a[iv]} = {shape[iv]})", ha="right",
-            va="center", rotation=90, fontsize=8, color=t["muted"])
-    ex, ey = pt(sizes[0], 0, sizes[2] / 2)
-    ax.text(ex + 0.5, ey + 0.05, f"{names[a[idp]]}\n({a[idp]} = {shape[idp]})", ha="left",
-            va="center", fontsize=8, color=t["muted"])
+    def token_faces(self, k_token, surface=False):
+        out = []
+        spans = [ax.spans[k_token] if ax is not None else [(0, 1)] for ax in self.axes]
+        draw = self.footprints if surface else self.faces
+        for su in spans[0]:
+            for sv in spans[1]:
+                for sw in spans[2]:
+                    out += draw(self.frac(0, *su), self.frac(1, *sv), self.frac(2, *sw))
+        return out
 
 
-def _draw_series(ax, S, p, n_t, colours, t, box):
-    from matplotlib.patches import Rectangle
+def _sample_image(folder, mode_name):
+    for f in (folder / f"series_sample_{mode_name}.png", folder / "series_sample.png"):
+        if f.is_file():
+            from PIL import Image
 
-    x0, y0 = box[:2]
-    # one token: n_t x p observations -> p x p
-    ax.add_patch(Rectangle((x0, y0 + 0.2), 0.45, 2.0, facecolor=(*colours[0], 0.55),
-                           edgecolor=colours[0], lw=0.9))
-    ax.text(x0 + 0.225, y0 + 0.05, f"n_t = {n_t:,}".replace(",", " "), ha="center", va="top",
-            fontsize=8, color=t["ink"])
-    ax.text(x0 + 0.225, y0 + 2.3, f"p = {p}", ha="center", va="bottom", fontsize=8,
-            color=t["ink"])
-    ax.annotate("", (x0 + 1.25, y0 + 1.2), (x0 + 0.6, y0 + 1.2),
-                arrowprops={"arrowstyle": "->", "color": t["muted"], "lw": 0.9})
-    ax.text(x0 + 0.92, y0 + 1.3, "cov", ha="center", va="bottom", fontsize=8, color=t["muted"])
-    # series: stack of S matrices (at most 8 drawn)
-    shown = list(range(min(S, 7))) + ([S - 1] if S > 7 else [])
-    side, off = 1.25, 0.2
-    sx, sy = x0 + 1.4, y0 + 0.55
-    for j, k in enumerate(shown):
-        ax.add_patch(Rectangle((sx + off * j, sy + off * j * 0.6), side, side,
-                               facecolor=(*colours[k], 0.9), edgecolor=t["surface"], lw=1.2))
-    end = sx + off * (len(shown) - 1) + side
-    ax.text((sx + end) / 2, y0 + 0.3, f"S × p × p = {S} × {p} × {p}", ha="center", va="top",
-            fontsize=8, color=t["ink"])
-    if S > 7:
-        ax.text(end + 0.1, sy + off * len(shown) * 0.6 + side / 2, "⋯", fontsize=10,
-                color=t["muted"], va="center")
+            return np.asarray(Image.open(f).convert("RGBA"), dtype=np.float64) / 255
+    return None
 
 
-def draw(name, mode, path, theme):
+def _example(name, mode, folder):
+    """The sample the diagram cuts: zeros of ``example_shape`` (ones inside the object
+    mask of the sample image for the modes whose windows depend on the data)."""
+    shape = tuple(mode.example_shape)
+    if (name, mode.name) in L.DATA_CUT:
+        img = _sample_image(folder, mode.name)
+        if img is not None:
+            mask = img[..., 3] > 0.5
+            shape = (*mask.shape, shape[-1])
+            return np.broadcast_to(mask[..., None], shape).astype(np.float32), shape
+    x = np.zeros(shape, dtype=np.float32)
+    if mode.prepare is not None:
+        x = mode.prepare(x)
+    return x, tuple(x.shape)
+
+
+def _check(name, mode, axes, obs, k):
+    """The highlighted token: product of its spans on the p (n_t) axes against the shape
+    of its observations; a mismatch is printed (pooling, decimation, imagettes)."""
+    def size(role):
+        n = 1
+        for ax in axes:
+            if ax is not None and ax.role == role:
+                n *= sum(b - a for a, b in ax.spans[k])
+        return n
+
+    got = (size("p"), size("n"))
+    want = (obs[k].shape[1], obs[k].shape[0])
+    if got != want:
+        print(f"    note {name}/{mode.name}: drawn (p, n_t) = {got}, tokens {want}")
+
+
+def draw(name, mode, path, theme, folder):
     import matplotlib
 
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
-    from PIL import Image
+    from matplotlib import colormaps
+    from matplotlib.patches import Polygon, Rectangle
+
+    from spdnet_datasets.series.modes import format_overlap
 
     t = THEMES[theme]
-    x = np.zeros(mode.example_shape, dtype=np.float32)
-    if mode.prepare is not None:
-        x = mode.prepare(x)
+    role = L.ROLE_COLOURS[theme]
+    data_cut = (name, mode.name) in L.DATA_CUT
+    x, shape = _example(name, mode, folder)
     obs, positions = mode.tokenize(x, **mode.defaults)
     S, p, n_t = len(obs), obs[0].shape[1], min(len(o) for o in obs)
-    colours = token_colours(positions, theme)
-    kind = FAMILY_OF.get(name, "hsi")
-    names = AXIS_NAMES[kind]
+    (lx_, ly_, lz_), down = L.layout(name)
+    var = L.variables(name, mode.name, mode.axes)
 
-    fig = plt.figure(figsize=(9.6, 3.1), dpi=110)
+    def make(letters):
+        if letters is None:
+            return None
+        letters = letters if isinstance(letters, tuple) else (letters,)
+        return Axis(letters, mode, shape, positions, name, var)
+
+    axes = [make(lx_), make(ly_), make(lz_)]
+    k_hi = S // 2 if S > 2 else 0
+    _check(name, mode, axes, obs, k_hi)
+
+    fig = plt.figure(figsize=(11.0, 11.0 * H_CANVAS / W_CANVAS), dpi=120)
     fig.patch.set_facecolor(t["surface"])
     ax = fig.add_axes([0, 0, 1, 1])
-    ax.set_xlim(0, 16)
-    ax.set_ylim(0, 5.2)
+    ax.set_xlim(0, W_CANVAS)
+    ax.set_ylim(0, H_CANVAS)
     ax.set_aspect("equal")
     ax.axis("off")
-    order = {"temporal": "time series", "vision": "vision tokens"}[mode.family]
-    ax.text(0.3, 4.95, f"{name} · {mode.name}  ({order})", fontsize=10, color=t["ink"],
-            fontweight="bold", va="top")
-    ax.text(0.3, 4.55, mode.description, fontsize=8, color=t["muted"], va="top", wrap=True)
-    if kind == "skeleton":  # frames x joints; the 3 coordinates are always all used
-        positions = [list(p[:2]) for p in positions]
-        _draw_2d(ax, mode, x.shape[:2], positions, colours, t, names, (1.2, 0.9, 6.0, 2.9))
-    elif x.ndim == 2:
-        _draw_2d(ax, mode, x.shape, positions, colours, t, names, (1.2, 0.9, 6.0, 2.9))
-    elif x.ndim == 4:  # (T, H, W, B) cube series: dates x rows x columns (bands not drawn)
-        positions = [list(p[:3]) for p in positions]
-        _draw_3d(ax, mode, x.shape[:3], positions, colours, t, names, (1.2, 0.7, 4.8, 2.4),
-                 LAYOUT3.get(kind, (0, 1, 2)))
+
+    # -- geometry ---------------------------------------------------------------------------
+    rows = [_rows(a.windows) if a is not None and a.cut else [] for a in axes]
+    nrows = [max(r, default=-1) + 1 for r in rows]
+    x0 = 0.4 + 0.75 + ROW * nrows[1] + 0.3
+    y0 = 1.0 + 0.75 + ROW * nrows[0] + 0.2
+    lx, ly = _length(axes[0].size), _length(axes[1].size)
+    lz = DEPTH * _length(axes[2].size) if axes[2] is not None else SLAB
+    zc, zs = math.cos(ANGLE), math.sin(ANGLE)
+    wav, hav = 7.4 - x0, H_CANVAS - 1.05 - y0
+    if axes[2] is None:
+        s = min((wav - SLAB * zc) / lx, (hav - SLAB * zs) / ly, 1.2)
+        lx, ly = lx * s, ly * s
     else:
-        layout = LAYOUT3.get(kind, (1, 0, 2))
-        _draw_3d(ax, mode, x.shape, positions, colours, t, names, (1.2, 0.7, 4.8, 2.4), layout)
-    _draw_series(ax, S, p, n_t, colours, t, (9.0, 0.7))
+        s = min(wav / (lx + lz * zc), hav / (ly + lz * zs), 1.2)
+        lx, ly, lz = lx * s, ly * s, lz * s
+    box = Box(x0, y0, lx, ly, lz, axes, down)
+    whole = box.faces((0, 1), (0, 1), (0, 1))
+    P = box.pt
+
+    # -- box, data image, hatched parts -------------------------------------------------------
+    for f in whole:
+        ax.add_patch(Polygon(f, closed=True, facecolor=t["mid"], edgecolor="none", zorder=1))
+    img = _sample_image(folder, mode.name)
+    if img is not None:
+        grey = np.allclose(img[..., 0], img[..., 1]) and np.allclose(img[..., 0], img[..., 2])
+        small = max(img.shape[:2]) < 96
+        if grey:
+            rgba = colormaps["Greys" if theme == "light" else "gray"](img[..., 0])
+            rgba[..., 3] = img[..., 3]
+            img = rgba
+        img = img.copy()
+        img[..., 3] *= 0.5
+        ax.imshow(img, extent=(x0, x0 + lx, y0, y0 + ly), origin="upper", zorder=2,
+                  interpolation="nearest" if small else "antialiased", aspect="auto")
+    hatch = False
+    if not data_cut:
+        for k, a in enumerate(axes):
+            if a is None:
+                continue
+            for g0, g1 in a.gaps:
+                hatch = True
+                spans = [(0, 1), (0, 1), (0, 1)]
+                spans[k] = box.frac(k, g0, g1)
+                faces = box.footprints(*spans)
+                for j in {0: (0, 1), 1: (0, 2), 2: (1, 2)}[k]:  # faces that show axis k
+                    ax.add_patch(Polygon(faces[j], closed=True, hatch="////", lw=0,
+                                         facecolor=(*_rgb(t["muted"]), 0.12),
+                                         edgecolor=(*_rgb(t["muted"]), 0.7), zorder=3))
+
+    # -- tokens -------------------------------------------------------------------------------
+    for k in range(S):
+        if k != k_hi:
+            for f in box.token_faces(k, surface=True):
+                ax.add_patch(Polygon(f, closed=True, facecolor="none", edgecolor=t["muted"],
+                                     lw=0.45, alpha=0.6, zorder=4))
+    for f in box.token_faces(k_hi):
+        ax.add_patch(Polygon(f, closed=True, facecolor=(*_rgb(role["S"]), 0.3),
+                             edgecolor=role["S"], lw=1.4, zorder=5))
+    for f in whole:
+        ax.add_patch(Polygon(f, closed=True, facecolor="none", edgecolor=t["muted"], lw=0.9,
+                             zorder=6))
+
+    # -- role edges and window bars --------------------------------------------------------
+    edges = [(P(0, 0, 0), P(1, 0, 0)), (P(0, 0, 0), P(0, 1, 0)), (P(1, 0, 0), P(1, 0, 1))]
+    for k, a in enumerate(axes):
+        if a is not None:
+            (xa, ya), (xb, yb) = edges[k]
+            ax.plot([xa, xb], [ya, yb], color=role[a.role], lw=2.8, solid_capstyle="butt",
+                    zorder=7)
+
+    def offset(k, pt, off):
+        if k == 0:
+            return pt[0], pt[1] - off
+        if k == 1:
+            return pt[0] - off, pt[1]
+        return pt[0] + zs * off, pt[1] - zc * off
+
+    def ends(k, f0, f1):
+        if k == 0:
+            return P(f0, 0, 0), P(f1, 0, 0)
+        if k == 1:
+            return P(0, f0, 0), P(0, f1, 0)
+        return P(1, 0, f0), P(1, 0, f1)
+
+    numbered = set()
+    for k, a in enumerate(axes):
+        if a is None or not a.cut:
+            continue
+        n = len(a.windows)
+        shown = set(range(n)) if n <= 16 else {0, 1, 2, n - 1}
+        for i, (w, r) in enumerate(zip(a.windows, rows[k], strict=True)):
+            for g, (s0, s1) in enumerate(w):
+                pa, pb = ends(k, *box.frac(k, s0, s1))
+                off = 0.22 + ROW * r
+                pa, pb = offset(k, pa, off), offset(k, pb, off)
+                vx, vy = pb[0] - pa[0], pb[1] - pa[1]
+                d = math.hypot(vx, vy) or 1.0
+                gap = min(0.025, d / 6)
+                pa = (pa[0] + gap * vx / d, pa[1] + gap * vy / d)
+                pb = (pb[0] - gap * vx / d, pb[1] - gap * vy / d)
+                ax.plot([pa[0], pb[0]], [pa[1], pb[1]], color=role["S"], lw=6.0,
+                        solid_capstyle="butt", zorder=7)
+                if i in shown and g == 0 and d > (0.3 if k == 2 else 0.15):
+                    numbered.add(id(a))
+                    ax.text((pa[0] + pb[0]) / 2, (pa[1] + pb[1]) / 2, str(i + 1),
+                            ha="center", va="center", fontsize=5.4, color=t["surface"],
+                            fontweight="bold", zorder=8)
+
+    # -- axis labels --------------------------------------------------------------------------
+    def windows_text(a):
+        if a.role == "S":
+            return f"{len(a.windows)} windows of one index each"
+        return f"{len(a.windows)} windows" + (", numbered along the axis" if id(a) in numbered
+                                              else "")
+
+    a = axes[0]
+    yl = y0 - 0.22 - ROW * nrows[0] - 0.1
+    ax.text(x0 + lx / 2, yl, a.text(), ha="center", va="top", fontsize=8.6,
+            color=role[a.role])
+    if a.cut:
+        ax.text(x0 + lx / 2, yl - 0.32, windows_text(a), ha="center", va="top", fontsize=7.2,
+                color=role["S"])
+    a = axes[1]
+    xl = x0 - 0.22 - ROW * nrows[1] - 0.1
+    ax.text(xl, y0 + ly / 2, a.text(), ha="right", va="center", rotation=90, fontsize=8.6,
+            color=role[a.role])
+    if a.cut:
+        ax.text(xl - 0.32, y0 + ly / 2, windows_text(a), ha="right", va="center",
+                rotation=90, fontsize=7.2, color=role["S"])
+    a = axes[2]
+    if a is not None:
+        mx, my = P(1, 0, 0.5)
+        off = 0.3 + ROW * nrows[2]
+        tx, ty = mx + zs * off + 0.05, my - zc * off
+        ax.text(tx, ty, a.text(), ha="left", va="top", fontsize=8.6, color=role[a.role])
+        if a.cut:
+            ax.text(tx, ty - 0.32, windows_text(a), ha="left", va="top", fontsize=7.2,
+                    color=role["S"])
+
+    # -- title, legend --------------------------------------------------------------------
+    family = {"temporal": "time series of covariances", "vision": "vision tokens"}[mode.family]
+    ax.text(0.3, H_CANVAS - 0.22, f"{name} · {mode.name}", fontsize=10.5, color=t["ink"],
+            fontweight="bold", va="top")
+    ax.text(0.3, H_CANVAS - 0.66, family, fontsize=8, color=t["muted"], va="top")
+    lg_x, lg_y = 10.1, H_CANVAS - 0.4
+    for j, r in enumerate(("p", "n", "S")):
+        y = lg_y - 0.34 * j
+        ax.plot([lg_x, lg_x + 0.42], [y, y], color=role[r], lw=3, solid_capstyle="butt")
+        ax.text(lg_x + 0.55, y, L.ROLE_LABELS[r], fontsize=7.6, color=t["ink"], va="center")
+
+    # -- the highlighted token, its covariance and the series ------------------------------------
+    green = role["S"]
+    bx, by, th, tw = 10.6, 1.75, 1.75, 0.62
+    ax.add_patch(Rectangle((bx, by), tw, th, facecolor=(*_rgb(green), 0.3), edgecolor=green,
+                           lw=1.2))
+    ax.plot([bx - 0.1, bx - 0.1], [by, by + th], color=role["n"], lw=2.6,
+            solid_capstyle="butt")
+    ax.plot([bx, bx + tw], [by + th + 0.1, by + th + 0.1], color=role["p"], lw=2.6,
+            solid_capstyle="butt")
+    ax.text(bx - 0.22, by + th / 2, f"n_t = {_fmt(len(obs[k_hi]))}", rotation=90,
+            ha="right", va="center", fontsize=8, color=role["n"])
+    ax.text(bx + tw / 2, by + th + 0.22, f"p = {p}", ha="center", va="bottom", fontsize=8,
+            color=role["p"])
+    ax.text(bx + tw / 2, by - 0.12, f"token {k_hi + 1}", ha="center", va="top",
+            fontsize=7.6, color=green)
+    mid = by + th / 2
+    ax.annotate("", (bx + tw + 0.75, mid), (bx + tw + 0.12, mid),
+                arrowprops={"arrowstyle": "->", "color": t["muted"], "lw": 0.9})
+    ax.text(bx + tw + 0.43, mid + 0.08, "cov", ha="center", va="bottom", fontsize=7.6,
+            color=t["muted"])
+    cx, side = bx + tw + 0.85, 1.05
+    cy = mid - side / 2
+    ax.add_patch(Rectangle((cx, cy), side, side, facecolor=(*_rgb(role["p"]), 0.18),
+                           edgecolor=role["p"], lw=1.2))
+    ax.text(cx + side / 2, cy - 0.12, f"{p} × {p}", ha="center", va="top", fontsize=7.6,
+            color=role["p"])
+    ax.annotate("", (cx + side + 0.65, mid), (cx + side + 0.1, mid),
+                arrowprops={"arrowstyle": "->", "color": t["muted"], "lw": 0.9})
+    sx, n_show, st, sq = cx + side + 0.78, min(S, 6), 0.13, 0.85
+    for j in range(n_show):
+        hi = j == min(k_hi, n_show - 1)
+        ax.add_patch(Rectangle((sx + st * j, cy + st * j * 0.7), sq, sq,
+                               facecolor=(*_rgb(green), 0.55 if hi else 0.16),
+                               edgecolor=green, lw=0.9, zorder=2 + j))
+    ax.text(sx + (sq + st * (n_show - 1)) / 2, cy - 0.12, f"S = {S} tokens", ha="center",
+            va="top", fontsize=7.6, color=green)
+
+    # -- caption -----------------------------------------------------------------------------
+    cut = [a for a in axes if a is not None and a.cut]
+    overlap = {} if data_cut else mode.overlap()
+    overlap = {L.display(name, a): v for a, v in overlap.items()}
+    if len(cut) > 1:
+        changes = [a for a in cut if a.spans[0] != a.spans[1]]
+        inner = changes[0] if changes else cut[-1]
+        rank = {a: min(mode.axes.index(x) for x in a.letters) for a in cut}
+        outer = " × ".join(a.label for a in sorted(cut, key=rank.get) if a is not inner)
+        order = f"series order: {outer} windows outer, {inner.label} windows inner"
+    elif cut:
+        order = f"series order: along {cut[0].label}"
+    else:
+        order = "a single token"
+    if data_cut:
+        overlap_text = "50 % between neighbouring windows (step = half a window)"
+        note = "windows of this nut: those entirely inside it"
+    else:
+        overlap_text = format_overlap(overlap) if overlap else "none"
+        note = "typical sample, every observation valid"
+    n_text = (f"n_t = {_fmt(n_t)}" if len({len(o) for o in obs}) == 1
+              else f"n_t = {_fmt(n_t)} to {_fmt(max(len(o) for o in obs))}")
+    line1 = f"S = {S} tokens  ·  p = {p}  ·  {n_text}  ·  overlap: {overlap_text}"
+    drawn_p = 1
+    for a in axes:
+        if a is not None and a.role == "p":
+            drawn_p *= sum(b - a_ for a_, b in a.spans[k_hi])
+    if drawn_p > p and not mode.defaults.get("n_channels"):
+        note += f"  ·  one variable in {round(drawn_p / p)} kept (p = {p})"
+    line2 = (f"{order}  ·  {note}"
+             + ("  ·  hatched: not used by any token" if hatch else ""))
+    ax.text(0.3, 0.62, line1, fontsize=8.4, color=t["ink"], va="center")
+    ax.text(0.3, 0.27, line2, fontsize=7.6, color=t["muted"], va="center")
+
     buf = io.BytesIO()
     fig.savefig(buf, format="png", facecolor=t["surface"])
     plt.close(fig)
     buf.seek(0)
-    Image.open(buf).convert("RGB").quantize(colors=96, method=Image.Quantize.MEDIANCUT,
+    from PIL import Image
+
+    Image.open(buf).convert("RGB").quantize(colors=160, method=Image.Quantize.MEDIANCUT,
                                             dither=Image.Dither.NONE).save(path, optimize=True)
 
 
@@ -304,9 +523,16 @@ def main(argv=None):
     for name in args.datasets or SERIES_MODES:
         folder = OUT / PAGES.get(name, name)
         folder.mkdir(parents=True, exist_ok=True)
+        keep = set()
         for mode in SERIES_MODES[name].values():
             for theme, suffix in (("light", ""), ("dark", "_dark")):
-                draw(name, mode, folder / f"series_{mode.name}{suffix}.png", theme)
+                path = folder / f"series_{mode.name}{suffix}.png"
+                draw(name, mode, path, theme, folder)
+                keep.add(path.name)
+        for old in sorted(folder.glob("series_*.png")):  # modes that no longer exist
+            if old.name not in keep and not old.name.startswith("series_sample"):
+                old.unlink()
+                print(f"  removed {old.name}")
         print(f"{name}: {len(SERIES_MODES[name])} modes -> {folder}")
 
 

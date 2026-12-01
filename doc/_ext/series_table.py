@@ -3,7 +3,9 @@
 The rows come from :data:`spdnet_datasets.series.SERIES_MODES`, so the tables cannot drift
 from the code. ``S``, ``p`` and ``n_t`` are those of a typical sample (the mode's
 ``example_shape``, every observation valid); *Overlap* is the share of a token window
-shared with the next one, per cut axis (:meth:`~spdnet_datasets.series.SeriesMode.overlap`)::
+shared with the next one, per cut axis (:meth:`~spdnet_datasets.series.SeriesMode.overlap`),
+the axes named as in the diagrams (``doc/tools/series_layout.py``: ``Nx``, ``Ny``, ``T``,
+``C``, ``J``)::
 
     ```{series-table} esc50
     ```
@@ -13,15 +15,21 @@ shared with the next one, per cut axis (:meth:`~spdnet_datasets.series.SeriesMod
     ```
 
 With a dataset name: the modes of that dataset. Without one: every dataset, restricted to one
-``family`` (``temporal`` or ``vision``), each dataset linked to its page.
+``family`` (``temporal`` or ``vision``), each dataset linked to its series page (``doc/series/<page>.md``).
 """
 
 from __future__ import annotations
+
+import sys
+from pathlib import Path
 
 from docutils import nodes
 from docutils.parsers.rst import directives
 from docutils.statemachine import StringList
 from sphinx.util.docutils import SphinxDirective
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+import series_layout  # noqa: E402  (axis names shared with the diagrams)
 
 PAGES = {"uav": "uav_hsi_crop"}  # registry name -> page, when they differ
 FAMILY = {"temporal": "time series", "vision": "vision tokens"}
@@ -42,13 +50,14 @@ def _defaults(mode):
                      if v is not None and not (k == "cover" and v is True)) or "--"
 
 
-def _row(mode):
+def _row(name, mode):
     from spdnet_datasets.series.modes import format_overlap
 
     S, p, n_t = mode.nominal()
     ratio = f"{n_t / p:.1f}" + (" †" if mode.allow_small_n else "")
+    overlap = {series_layout.display(name, a): v for a, v in mode.overlap().items()}
     return [str(S), str(p), f"{n_t:,}".replace(",", "\u202f"), ratio,
-            format_overlap(mode.overlap()), _defaults(mode)]
+            format_overlap(overlap), _defaults(mode)]
 
 
 NOTE = ("† below 2: a documented derogation (R23 large p), Ledoit-Wolf and "
@@ -71,11 +80,11 @@ class SeriesTable(SphinxDirective):
                       "|---|---|---|---|---|---|---|---|"]
             for i, mode in enumerate(modes):
                 label = f"`{mode.name}`" + (" (default)" if i == 0 else "")
-                lines.append("| " + " | ".join([label, FAMILY[mode.family], *_row(mode)]) + " |")
+                lines.append("| " + " | ".join([label, FAMILY[mode.family], *_row(name, mode)]) + " |")
             lines.append("")
             for mode in modes:  # what a token is, estimator and typical sample
-                shape = " × ".join(f"{a} {n}" for a, n in zip(mode.axes, mode.example_shape,
-                                                               strict=True))
+                shape = " × ".join(f"{series_layout.display(name, a)} {n}"
+                                   for a, n in zip(mode.axes, mode.example_shape, strict=True))
                 est = mode.estimator.replace("ledoit_wolf", "Ledoit-Wolf").replace("scm", "SCM")
                 lines += [f"`{mode.name}`", f": {mode.description}. Estimator {est}; typical "
                           f"sample {shape}.", ""]
@@ -90,7 +99,7 @@ class SeriesTable(SphinxDirective):
                     page = PAGES.get(name, name)
                     label = f"`{mode.name}`" + (" (default)" if i == 0 else "")
                     lines.append("| " + " | ".join([f"{{doc}}`{name} <{page}>`", label,
-                                                    *_row(mode)]) + " |")
+                                                    *_row(name, mode)]) + " |")
         if any("†" in line for line in lines):
             lines += ["", NOTE]
         container = nodes.container(classes=["series-table"])
@@ -100,5 +109,9 @@ class SeriesTable(SphinxDirective):
 
 
 def setup(app):
+    # import the registry (and pandas through it) now, before autodoc mocks pyarrow: the
+    # series pages are read after the API reference, and pandas fails on a mocked pyarrow
+    import spdnet_datasets.series  # noqa: F401
+
     app.add_directive("series-table", SeriesTable)
     return {"parallel_read_safe": True, "parallel_write_safe": True}
