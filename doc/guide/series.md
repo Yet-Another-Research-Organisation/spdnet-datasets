@@ -173,7 +173,9 @@ gives its single covariances.
 A token is **masked** when it has fewer than `2p` valid observations (image
 background, a short window), when its observations are not finite (a PASTIS-R
 period without acquisition) or when its estimate is not SPD (constant channels,
-condition number above `1e12`). A masked token is the identity matrix and its
+condition number above `1e12`). The AVIRIS modes (`SeriesMode.count_distinct`) count the
+distinct observation rows instead: a token with fewer than `2p` distinct pixels is masked,
+however many duplicated (resampled) pixels it has. A masked token is the identity matrix and its
 `mask` entry is `False`. Nothing is regularised silently: `describe()` reports the
 fraction of SPD tokens, and the dataset pages give it for the real data.
 
@@ -198,8 +200,8 @@ changing the split does not recompute them.
 
 A few modes also standardise each variable before tokenizing, with means and standard
 deviations fitted on the training samples of the split (`SeriesMode.standardize`):
-the Pol-InSAR log-powers, the AIR-PolSAR-Seg variables and the NTU coordinates of the
-`part` and `axis` modes.
+the Pol-InSAR log-powers, the AIR-PolSAR-Seg imagette descriptors (standardised over the
+training imagettes) and the NTU coordinates of the `part` and `axis` modes.
 
 ## Splits and leakage
 
@@ -242,12 +244,16 @@ loader (`T × F` spectrogram, `H × W × B` window or image, `T × J × 3` skele
 loaders whose `raw` output had lost the layout got a hook that reads it again
 without changing their outputs: HyperLeaf (whole image instead of the leaf pixels),
 NTU (skeleton), Rices_90 and DeepHS-Fruit (object box), Pol-InSAR-Island (cell
-grid), PASTIS-R (`s2_dates`) and Dop-NET (`doppler_bands`: the 128
-central Doppler bins of `real.series.dopnet_series`). HDM05 has no series mode:
-the local and ETH copies hold covariances only, without trajectories.
+grid), PASTIS-R (`s2_dates`), Dop-NET (`doppler_bands`: the 128
+central Doppler bins of `real.series.dopnet_series`) and AVIRIS-C California
+(`T × H × W × B` reflectance of a window, the dates without a loader covariance all NaN).
+HDM05 has no series mode: the local and ETH copies hold covariances only, without
+trajectories.
 
-The SAR series use real variables, never a complex covariance: the log-amplitudes of
-the AIR-PolSAR-Seg channels and the absolute derivatives of their mean, and every
+The SAR series use real variables, never a complex covariance: the polarimetric
+descriptors of the imagettes of an AIR-PolSAR-Seg cell (`AIRPolSARSegDataset.descriptors`:
+dB statistics, ratios, SPAN, GLCM, Gabor energy and pixel correlations of HH,
+X = (HV + VH) / 2 and VV, see {mod}`spdnet_datasets.sar.polsar_descriptors`), and every
 dual-polarisation date of both orbits of a CPAZMaL block (`CPAZMaLDataset.date_stack`).
 S1SLC_CVDL, ATRNet-STAR and MSTAR have no series mode for now (their loaders keep
 their `structured_raw` hooks). The adapters have hooks too:

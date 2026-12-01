@@ -174,7 +174,12 @@ The grain is read again in its bounding box (`Rices90Dataset.structured_raw`,
 same segmentation as the loader, 64 binned bands, 0 outside the grain); the quadrants are
 halves of the box. With the 64 bands, a quadrant has about 100 pixels for `2p = 128`, so
 the `spatial` mode pools them into 16 (`CovarianceSeries("rices90", "spatial",
-n_channels=None)` raises `ValueError` unless `allow_small_n=True`). Built by name, the loader
+n_channels=None)` raises `ValueError` unless `allow_small_n=True`). `spatio_spectral` cuts
+the box into 2 halves along its rows, the long axis of the grain (99.97 % of the boxes are
+taller than wide; the 3 others are still cut along the rows; an odd height gives one shared
+row), times 2 windows of 32 binned bands (no overlap): 4 tokens of p = 32, about 200 grain
+pixels per half (n/p ≈ 6.3). It replaces the former quadrants × windows of 16 bands (16
+tokens): with p = 32, a quadrant has too few pixels. Built by name, the loader
 also stores the grains with fewer than 2p = 128 pixels (`min_pixels=1`) and the series keep
 them through `series_samples()`, with the bundle splits rebuilt on the longer list.
 
@@ -182,6 +187,12 @@ them through `series_samples()`, with the bundle splits rebuilt on the longer li
 For 73 of the 90 varieties both bundles come from the same session: the variety is
 confounded with the session, and only the `cross_session` split (17 varieties) tests
 across sessions.
+```
+
+```{note}
+**Known limits.** `spatio_spectral` (p = 32, S = 4): a short series; the smallest grains give
+halves of fewer than 2p pixels (masked tokens), and the variety is confounded with the
+session (warning above). Not evaluated in the transformer study.
 ```
 
 ```{dataset-figure} rices90/series_spectral
@@ -193,7 +204,7 @@ across sessions.
 ```{dataset-figure} rices90/series_spatio_spectral
 ```
 
-Measured on the real data (BERTHA, November 2026, default parameters of each mode,
+Measured on the real data (BERTHA, November 2026 and December 2026, default parameters of each mode,
 `describe()`): number of samples, tokens per series, observations per token among the
 unmasked tokens, fraction of SPD (unmasked) tokens and condition number κ of the unmasked
 tokens.
@@ -202,7 +213,7 @@ tokens.
 |---|---|---|---|---|---|---|---|
 | `spectral` | 8 803 | 7 / 7 | 16 | 399 (141) | 24.9 | 100.00 % | 2.8e+03 / 1.1e+04 / 2.3e+04 |
 | `spatial` | 8 803 | 4 / 4 | 16 | 107 (32) | 6.7 | 99.40 % | 2.5e+04 / 5.5e+04 / 1.1e+05 |
-| `spatio_spectral` | 8 803 | 16 / 16 | 16 | 107 (32) | 6.7 | 99.40 % | 1.7e+03 / 1.1e+04 / 3.6e+04 |
+| `spatio_spectral` | 8 803 | 4 / 4 | 32 | 202 (68) | 6.3 | 99.99 % | 1.6e+04 / 3.2e+04 / 6.4e+04 |
 
 Every default can be overridden by name:
 

@@ -3,9 +3,10 @@
 For every dataset and mode of :data:`spdnet_datasets.series.SERIES_MODES`, the mode cuts a
 zero sample of its ``example_shape`` and the figure shows
 
-1. the raw sample with its axes (a rectangle for ``T x F``, a box for three axes), the token
-   windows coloured in series order (one hue per outer window and lighter steps for the inner
-   windows of a product mode, a single-hue ramp otherwise; token 1 filled, token S numbered);
+1. the raw sample with its axes (a rectangle for ``T x F``, a box for three axes or for the
+   first three of four), the token windows coloured in series order (one hue per outer
+   window and lighter steps for the inner windows of a product mode, a single-hue ramp
+   otherwise; token 1 filled, token S numbered);
 2. one token: ``n_t`` observations of ``p`` variables, and its ``p x p`` covariance;
 3. the resulting ``S x p x p`` series.
 
@@ -40,7 +41,8 @@ AXIS_NAMES = {
     "skeleton": {"T": "frames", "J": "joints", "C": "x, y, z"},
     "sits": {"T": "dates / periods", "N": "parcel pixels", "B": "variables"},
     "sar": {"H": "rows", "W": "columns", "F": "log-powers"},
-    "sar_grid": {"H": "rows", "W": "columns", "F": "features"},
+    "sar_desc": {"H": "imagette rows", "W": "imagette columns", "F": "descriptors"},
+    "aviris": {"T": "dates", "H": "rows", "W": "columns", "B": "bands"},
     "sar_dates": {"T": "dates", "N": "block pixels", "P": "polarisations"},
     "eeg": {"T": "time samples", "C": "channels"},
     "fmri": {"T": "volumes", "R": "regions"},
@@ -48,11 +50,11 @@ AXIS_NAMES = {
 FAMILY_OF = {"esc50": "audio", "gtzan": "audio", "birdset_xcm": "audio", "ci4r": "radar",
              "mvdoppler": "radar", "dopnet": "radar", "ntu120": "skeleton",
              "pastis_r": "sits", "pol_insar_island": "sar", "cpazmal": "sar_dates",
-             "air_polsar_seg": "sar_grid", "moabb": "eeg",
-             "nilearn": "fmri"}
+             "air_polsar_seg": "sar_desc", "moabb": "eeg",
+             "nilearn": "fmri", "aviris_ca_ml": "aviris"}
 # drawing axes of a 3-axis sample: (horizontal, vertical, depth)
-LAYOUT3 = {"hsi": (1, 0, 2), "sar": (1, 0, 2), "sar_grid": (1, 0, 2), "sits": (0, 1, 2),
-           "sar_dates": (0, 1, 2), "skeleton": (0, 1, 2)}
+LAYOUT3 = {"hsi": (1, 0, 2), "sar": (1, 0, 2), "sar_desc": (1, 0, 2), "sits": (0, 1, 2),
+           "sar_dates": (0, 1, 2), "skeleton": (0, 1, 2), "aviris": (0, 1, 2)}
 
 
 def _rgb(c):
@@ -277,6 +279,10 @@ def draw(name, mode, path, theme):
         _draw_2d(ax, mode, x.shape[:2], positions, colours, t, names, (1.2, 0.9, 6.0, 2.9))
     elif x.ndim == 2:
         _draw_2d(ax, mode, x.shape, positions, colours, t, names, (1.2, 0.9, 6.0, 2.9))
+    elif x.ndim == 4:  # (T, H, W, B) cube series: dates x rows x columns (bands not drawn)
+        positions = [list(p[:3]) for p in positions]
+        _draw_3d(ax, mode, x.shape[:3], positions, colours, t, names, (1.2, 0.7, 4.8, 2.4),
+                 LAYOUT3.get(kind, (0, 1, 2)))
     else:
         layout = LAYOUT3.get(kind, (1, 0, 2))
         _draw_3d(ax, mode, x.shape, positions, colours, t, names, (1.2, 0.7, 4.8, 2.4), layout)

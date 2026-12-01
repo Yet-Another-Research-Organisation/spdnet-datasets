@@ -159,7 +159,9 @@ crop = BirdSetXCMDataset(subset=None, crop_s=5.0)   # 5 s excerpts, as the atlas
 
 - `scaling_factor` is replaced by `normalize=True`.
 - The former covariance series (`series_audio.birdset_series`, branch
-  `timeseries`) used the 5 s crop; the default is now the whole recording.
+  `timeseries`) used the 5 s crop; the default of the loader is now the whole
+  recording, and the covariance-series modes read a 15 s excerpt (`crop_s=15`,
+  section *Covariance series*).
 
 <!-- covariance-series: generated section, edit write_sections.py -->
 ## Covariance series
@@ -171,18 +173,29 @@ their defaults come from the registry; the first one is the default.
 ```{series-table} birdset_xcm
 ```
 
-The modes read the 5 s excerpt centred on the first detected event (loader
-`crop_s=5`), as the data atlas and `real.series_audio.birdset_series`: whole recordings last up
-to several minutes (6 443 windows of 1 s for the longest). `temporal`: windows of 62 frames
-at step 31 (50 % overlap); `spectro_temporal`: 4 time windows at 50 % overlap times 4
-sub-bands of 16 log-mel bands, no overlap between bands. The loader stores every recording with a
-non-silent frame (`min_frames=1`) and the series keep the short ones through
-`series_samples()` (column *Samples*: series and loader counts).
+The modes read the 15 s excerpt centred on the first detected event (loader
+`crop_s=15`, 934 frames): whole recordings last up to several minutes (6 443 windows of 1 s for
+the longest), and the former 5 s excerpt gave 9 tokens of 62 frames only (n/p = 3.1). Both
+modes use Ledoit-Wolf: the log-mel floor at −80 dB makes the SCM of 18 % of the
+`spectro_temporal` tokens singular. `temporal`: windows of 124 frames (2 s) at step 62
+(50 % overlap), `cover=False` (the last 50 frames are not used): 14 tokens, n/p = 6.2.
+`spectro_temporal`: a **fixed** time window of 208 frames at step 104 (50 % overlap, the last
+window flush with the end: 8 windows on 15 s) times 4 sub-bands of 16 log-mel bands, no
+overlap between bands: 32 tokens, n/p = 13. With a fixed window, a short recording keeps
+windows as long as the others instead of shrinking ones. 23 % of the recordings last less than
+15 s: they give fewer tokens, and `collate_series` pads them with masked tokens at the end
+(column *S*: maximum and median). The loader stores every recording with a non-silent frame
+(`min_frames=1`) and the series keep the short ones through `series_samples()` (column
+*Samples*: series and loader counts).
 
 ```{note}
 **Known limits.** On ESC-50, GTZAN and BirdSet the SPD transformer has no advantage over its
-Euclidean mirror (equal on GTZAN and BirdSet; SPD transformer study, extended report of 2026-11-27, section 11.6, R10). The tokens of
-BirdSet are ill-conditioned: log10 κ up to 7.3 (SPD transformer study, extended report of 2026-11-27, section 11.3).
+Euclidean mirror (equal on GTZAN and BirdSet; SPD transformer study, extended report of 2026-11-27, section 11.6, R10). With the former
+5 s excerpt the tokens of BirdSet were ill-conditioned: log10 κ up to 7.3 (SPD transformer study, extended report of 2026-11-27, section
+11.3); the 15 s excerpt and its longer windows were not evaluated in the report. `temporal`:
+23 % of the recordings are shorter than 15 s: their series are shorter (down to one token)
+and padded with masked tokens in a batch, and a few of their last windows hold fewer frames
+(`n_t` down to 42 for `temporal`, 35 for `spectro_temporal`).
 ```
 
 ```{dataset-figure} birdset_xcm/series_temporal
@@ -191,15 +204,15 @@ BirdSet are ill-conditioned: log10 κ up to 7.3 (SPD transformer study, extended
 ```{dataset-figure} birdset_xcm/series_spectro_temporal
 ```
 
-Measured on the real data (BERTHA, November 2026, default parameters of each mode,
+Measured on the real data (BERTHA, December 2026, default parameters of each mode,
 `describe()`): number of samples, tokens per series, observations per token among the
 unmasked tokens, fraction of SPD (unmasked) tokens and condition number κ of the unmasked
 tokens.
 
 | Mode | Samples | S (max / median) | p | n_t (median, min) | n_t / p | SPD tokens | κ (5 / 50 / 95 %) |
 |---|---|---|---|---|---|---|---|
-| `temporal` | 5 185 (loader 5 184) | 9 / 9 | 20 | 62 (42) | 3.1 | 97.82 % | 2.5e+02 / 5.9e+03 / 7.1e+05 |
-| `spectro_temporal` | 5 185 (loader 5 141) | 16 / 16 | 16 | 123 (32) | 7.7 | 83.24 % | 1.3e+01 / 2.0e+02 / 2.8e+03 |
+| `temporal` | 5 185 (loader 5 184) | 14 / 14 | 20 | 124 (42) | 6.2 | 99.99 % | 2.5e+01 / 1.9e+02 / 1.2e+03 |
+| `spectro_temporal` | 5 185 (loader 5 141) | 32 / 32 | 16 | 208 (35) | 13.0 | 99.65 % | 5.9e+00 / 1.0e+02 / 8.8e+02 |
 
 Every default can be overridden by name:
 
@@ -207,7 +220,7 @@ Every default can be overridden by name:
 from spdnet_datasets.series import CovarianceSeries, collate_series
 
 series = CovarianceSeries("birdset_xcm")
-series = CovarianceSeries("birdset_xcm", "temporal", window=124, step=62)  # 2 s windows
+series = CovarianceSeries("birdset_xcm", "temporal", window=62, step=31)  # 1 s windows (28 tokens)
 (tokens, mask), label = series[0]
 ```
 <!-- /covariance-series -->

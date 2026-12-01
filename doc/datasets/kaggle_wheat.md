@@ -165,9 +165,18 @@ their defaults come from the registry; the first one is the default.
 ```{series-table} kaggle_wheat
 ```
 
-The loader drops the 8 first and 10 last bands (107 bands), whereas R23 used
-the first 125: `spectral_w48` and `spectral_w64` (windows of 48 or 64 bands at step 8) give 8
-and 6 tokens instead of 10 and 8.
+`spatio_spectral` cuts the 32 × 32 patch into 4 quadrants of 16 × 16 pixels
+times 3 windows of 48 bands spread evenly over the 107 (`band_n_windows=3`: starts 0, 30, 59,
+about 39 % overlap): 12 tokens of p = 48, n_t = 256 (n/p = 5.3), Ledoit-Wolf. It replaces the
+former quadrants × windows of 16 bands (28 tokens). The loader drops the 8 first and 10 last
+bands (107 bands), whereas R23 used the first 125: `spectral_w48` and `spectral_w64` (windows
+of 48 or 64 bands at step 8) give 8 and 6 tokens instead of 10 and 8.
+
+```{note}
+**Known limits.** `spatio_spectral` (p = 48, n/p = 5.3): a few quadrants have fewer valid
+pixels (101 at least, 2.1p); not evaluated in the transformer study (R23 evaluated the
+`spectral_w48` and `spectral_w64` windows: +9.0 points over the mirror at p = 64).
+```
 
 ```{dataset-figure} kaggle_wheat/series_spectral
 ```
@@ -184,7 +193,7 @@ and 6 tokens instead of 10 and 8.
 ```{dataset-figure} kaggle_wheat/series_spectral_w64
 ```
 
-Measured on the real data (BERTHA, November 2026, default parameters of each mode,
+Measured on the real data (BERTHA, November 2026 and December 2026, default parameters of each mode,
 `describe()`): number of samples, tokens per series, observations per token among the
 unmasked tokens, fraction of SPD (unmasked) tokens and condition number κ of the unmasked
 tokens.
@@ -193,7 +202,7 @@ tokens.
 |---|---|---|---|---|---|---|---|
 | `spectral` | 575 | 13 / 13 | 16 | 1 024 (778) | 64.0 | 100.00 % | 1.9e+03 / 6.8e+03 / 1.4e+04 |
 | `spatial` | 575 | 9 / 9 | 16 | 256 (101) | 16.0 | 100.00 % | 8.1e+02 / 2.0e+03 / 3.9e+03 |
-| `spatio_spectral` | 575 | 28 / 28 | 16 | 256 (101) | 16.0 | 100.00 % | 8.5e+02 / 2.1e+03 / 3.9e+03 |
+| `spatio_spectral` | 575 | 12 / 12 | 48 | 256 (101) | 5.3 | 100.00 % | 2.7e+03 / 6.5e+03 / 1.2e+04 |
 | `spectral_w48` | 575 | 8 / 8 | 48 | 1 024 (778) | 21.3 | 100.00 % | 6.5e+03 / 2.3e+04 / 4.4e+04 |
 | `spectral_w64` | 575 | 6 / 6 | 64 | 1 024 (778) | 16.0 | 100.00 % | 8.2e+03 / 3.1e+04 / 5.8e+04 |
 

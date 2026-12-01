@@ -98,7 +98,8 @@ outputs only ({doc}`../guide/outputs`) (`OUTPUTS = ("raw", "mean")`), and exactl
 `return_raw=True` and `return_mean=True` must be set. The dataset ships
 amplitudes only, without phase. A PolSAR covariance or coherency matrix
 therefore cannot be formed; only an amplitude covariance over the pixels of a
-cell could be.
+cell could be. The covariance-series modes use real polarimetric descriptors of
+imagettes instead (section *Covariance series*).
 
 **Sample unit.** The patches overlap massively, so cutting each patch into
 cells would duplicate pixels across splits. The loader first **rebuilds the
@@ -171,32 +172,73 @@ ds.positions.head()                  # patch positions in the rebuilt mosaic
 <!-- covariance-series: generated section, edit write_sections.py -->
 ## Covariance series
 
-{class}`~spdnet_datasets.series.CovarianceSeries` cuts each 512 x 512 cell into a series of
+{class}`~spdnet_datasets.series.CovarianceSeries` cuts each cell (128 or 256 px) into a series of
 covariance tokens (see {doc}`/guide/series` and {doc}`series_overview`). The modes and
 their defaults come from the registry; the first one is the default.
 
 ```{series-table} air_polsar_seg
 ```
 
-The 8 × 8 grid of 64 × 64 windows needs 512 × 512 cells (loader `cell=512`)
-instead of the 32 × 32 cells of the loader's default. With the same rules (cell fully covered,
-90 % annotated, majority class at least 75 % of it), only 35 cells remain: the grid is the
-user's choice, but its statistics rest on few samples. Variables: `log10(1 + A)` of the four
-polarisations (the loader's raw output), then the absolute derivatives along columns and rows
-of their mean, standardised on the training cells. The 64 tokens exceed the S ≤ 32 rule of
-the other datasets.
+The tokens hold polarimetric descriptors of imagettes
+(`AIRPolSARSegDataset.descriptors`, {mod}`spdnet_datasets.sar.polsar_descriptors`): the four
+amplitude channels of the loader become intensities `I = A²`, floored at 1 before dB; the
+cross-polarisation channel is `X = (HV + VH) / 2`, since HV and VH are near-duplicates by
+reciprocity (pixel correlation of their dB values: median 0.85 over the cells), and HV/VH is
+kept only as a ratio. Imagettes on a sliding grid give one descriptor vector each; a token is
+the Ledoit-Wolf covariance of the imagettes entirely inside its window, each descriptor
+standardised on the training imagettes (`standardize="last"`).
 
-```{dataset-figure} air_polsar_seg/series_spatial
+- `descriptors_p16` (default): cells of 128 px (loader `cell=128`), 4 × 4 tokens of 32 × 32 px
+  (no overlap), 49 imagettes of 8 × 8 px at step 4 per token (n/p = 3.1). The 16 descriptors:
+  mean and std of the dB values of HH, X and VV; the ratios X/HH, X/VV and HV/VH of the mean
+  intensities, in dB; the SPAN mean and std in dB; the GLCM contrast, entropy, homogeneity and
+  correlation of the SPAN (16 levels, distance 1, 4 angles averaged, fixed dB bounds = the
+  1–99 % quantiles of the training cells); the pixel correlation of the HH and VV dB values.
+  VV/HH is left out: in dB it equals X/HH − X/VV, which makes the features rank-deficient.
+- `descriptors_p48`: cells of 256 px (loader `cell=256`), 2 × 2 tokens of 128 × 128 px (no
+  overlap), 225 imagettes of 16 × 16 px at step 8 per token (n/p = 4.7). The 48 descriptors:
+  mean dB, std dB, coefficient of variation, skewness and kurtosis of HH, X and VV (15); the
+  three ratios (3); the SPAN mean and std (2); the 4 GLCM properties of HH, X, VV and SPAN, 32
+  levels (16); the Gabor energy of the SPAN dB at frequencies 0.1 and 0.25 and 4 orientations,
+  filtered once on the cell and averaged per imagette (8); the Gabor energy of X at the two
+  frequencies, averaged over the orientations (2); the pixel correlations of HH and VV, and of
+  HV and VH (2).
+
+Both sets are full rank on the training imagettes (no pair of descriptors with |r| > 0.98).
+The cell size sets the number of samples (cell fully covered, 90 % annotated, majority
+class at least 75 % of it): 2 376 cells of 128 px and 6 classes, 359 cells of 256 px, where
+"land use" is absent and "other" has 3 cells (no "other" cell in some test folds), and only 35
+cells of 512 px: the former grid of 8 × 8 windows of 64 px on 512 px cells was replaced for
+this collapse. The 4 × 4 tokens of 32 px (49 imagettes each) were preferred to 3 × 3 tokens of
+64 px at step 32 (50 % overlap, 225 imagettes each, `token=64, token_step=32`): both have
+100 % SPD tokens with Ledoit-Wolf (measured below), and the first one gives more tokens
+without overlap.
+
+```{note}
+**Known limits.** `descriptors_p16`: n/p = 3.1 only (49 imagettes for p = 16), below the
+n/p ≥ 4 of the other modes; the imagettes of a token overlap by half (step 4 for 8 px), so the
+observations are not independent. `descriptors_p48`: 359 cells only, "other" has 3 and "land
+use" none, and some splits have no "other" cell in a part; the 4 tokens make a short series.
+Neither mode was evaluated in the transformer study (the GLCM bounds are fixed constants
+measured on the `recommended` training cells).
 ```
 
-Measured on the real data (BERTHA, November 2026, default parameters of each mode,
+```{dataset-figure} air_polsar_seg/series_descriptors_p16
+```
+
+```{dataset-figure} air_polsar_seg/series_descriptors_p48
+```
+
+Measured on the real data (BERTHA, December 2026, default parameters of each mode,
 `describe()`): number of samples, tokens per series, observations per token among the
 unmasked tokens, fraction of SPD (unmasked) tokens and condition number κ of the unmasked
 tokens.
 
 | Mode | Samples | S (max / median) | p | n_t (median, min) | n_t / p | SPD tokens | κ (5 / 50 / 95 %) |
 |---|---|---|---|---|---|---|---|
-| `spatial` | 35 | 64 / 64 | 6 | 4 096 (4 096) | 682.7 | 100.00 % | 6.4e+00 / 2.4e+01 / 6.9e+01 |
+| `descriptors_p16` | 2 376 | 16 / 16 | 16 | 49 (49) | 3.1 | 100.00 % | 2.5e+01 / 5.9e+01 / 1.6e+02 |
+| `descriptors_p16` (option (b): 3 x 3 tokens of 64 px, step 32) | 2 376 | 9 / 9 | 16 | 225 (225) | 14.1 | 100.00 % | 1.0e+02 / 2.1e+02 / 4.7e+02 |
+| `descriptors_p48` | 359 | 4 / 4 | 48 | 225 (225) | 4.7 | 100.00 % | 1.7e+02 / 3.8e+02 / 1.1e+03 |
 
 Every default can be overridden by name:
 
@@ -204,7 +246,7 @@ Every default can be overridden by name:
 from spdnet_datasets.series import CovarianceSeries, collate_series
 
 series = CovarianceSeries("air_polsar_seg")
-series = CovarianceSeries("air_polsar_seg", "spatial", window=(128, 128), step=(128, 128))  # 4 x 4 windows of 128 x 128
+series = CovarianceSeries("air_polsar_seg", "descriptors_p16", token=64, token_step=32)  # 3 x 3 tokens of 64 px, 50 % overlap
 (tokens, mask), label = series[0]
 ```
 <!-- /covariance-series -->

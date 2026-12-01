@@ -171,8 +171,17 @@ their defaults come from the registry; the first one is the default.
 ```{series-table} placenta
 ```
 
-Windows of 8 bands (37 bands in all); the spatial mode keeps every band
+`spatio_spectral` cuts the 24 × 24 window into 4 quadrants of 12 × 12 pixels times
+2 windows of 24 bands (starts 0 and 13: 46 % overlap) covering the 37 bands: 8 tokens of
+p = 24, n_t = 144 (n/p = 6). It replaces the former quadrants × windows of 8 bands (20
+tokens). The `spectral` mode uses windows of 8 bands; the spatial mode keeps every band
 (`p = 37`, `n_t = 144 ≈ 3.9p`).
+
+```{note}
+**Known limits.** `spatio_spectral` (p = 24): the two band windows overlap by 46 %; with the
+SCM about 0.5 % of the tokens are masked (measured below). Not evaluated in the transformer
+study.
+```
 
 ```{dataset-figure} placenta/series_spectral
 ```
@@ -183,7 +192,7 @@ Windows of 8 bands (37 bands in all); the spatial mode keeps every band
 ```{dataset-figure} placenta/series_spatio_spectral
 ```
 
-Measured on the real data (BERTHA, November 2026, default parameters of each mode,
+Measured on the real data (BERTHA, November 2026 and December 2026, default parameters of each mode,
 `describe()`): number of samples, tokens per series, observations per token among the
 unmasked tokens, fraction of SPD (unmasked) tokens and condition number κ of the unmasked
 tokens.
@@ -192,7 +201,7 @@ tokens.
 |---|---|---|---|---|---|---|---|
 | `spectral` | 77 203 | 9 / 9 | 8 | 576 (561) | 72.0 | 99.82 % | 2.4e+00 / 1.2e+01 / 3.0e+02 |
 | `spatial` | 77 203 | 9 / 9 | 37 | 144 (144) | 3.9 | 99.10 % | 8.8e+01 / 1.8e+02 / 1.8e+03 |
-| `spatio_spectral` | 77 203 | 20 / 20 | 8 | 144 (137) | 18.0 | 99.72 % | 2.5e+00 / 7.3e+00 / 1.2e+02 |
+| `spatio_spectral` | 77 203 | 8 / 8 | 24 | 144 (144) | 6.0 | 99.49 % | 8.2e+00 / 7.4e+01 / 7.9e+02 |
 
 Every default can be overridden by name:
 

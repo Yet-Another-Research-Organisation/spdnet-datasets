@@ -182,8 +182,18 @@ their defaults come from the registry; the first one is the default.
 ```{series-table} uav
 ```
 
-`spectral_w48` and `spectral_w64` are the R23 large-p series (`uav_w48`, `uav_w64`:
+`spatio_spectral` cuts the 15 × 15 window into 2 halves of 8 × 15 pixels (rows 0–8
+and 7–15: they share one row) times 4 windows of 32 bands spread evenly over the 100 (starts 0,
+23, 45, 68: about 28 % overlap): 8 tokens of p = 32, n_t = 120 (n/p = 3.75), Ledoit-Wolf.
+It replaces the former quadrants × windows of 16 bands (28 tokens, p = 16): larger p, shorter
+series. `spectral_w48` and `spectral_w64` are the R23 large-p series (`uav_w48`, `uav_w64`:
 windows of 48 bands at step 8, of 64 at step 6, Ledoit-Wolf, `cover=False`).
+
+```{note}
+**Known limits.** `spatio_spectral` (p = 32, n/p = 3.75): the two halves share a row, and the
+mode was not evaluated in the transformer study (R23 evaluated the `spectral_w48` and
+`spectral_w64` windows).
+```
 
 ```{dataset-figure} uav_hsi_crop/series_spectral
 ```
@@ -200,7 +210,7 @@ windows of 48 bands at step 8, of 64 at step 6, Ledoit-Wolf, `cover=False`).
 ```{dataset-figure} uav_hsi_crop/series_spectral_w64
 ```
 
-Measured on the real data (BERTHA, November 2026, default parameters of each mode,
+Measured on the real data (BERTHA, November 2026 and December 2026, default parameters of each mode,
 `describe()`): number of samples, tokens per series, observations per token among the
 unmasked tokens, fraction of SPD (unmasked) tokens and condition number κ of the unmasked
 tokens.
@@ -209,7 +219,7 @@ tokens.
 |---|---|---|---|---|---|---|---|
 | `spectral` | 12 923 | 12 / 12 | 16 | 225 (200) | 14.1 | 100.00 % | 6.1e+01 / 8.7e+02 / 2.2e+03 |
 | `spatial` | 12 923 | 9 / 9 | 16 | 64 (39) | 4.0 | 100.00 % | 1.3e+02 / 3.9e+02 / 8.6e+02 |
-| `spatio_spectral` | 12 923 | 28 / 28 | 16 | 64 (39) | 4.0 | 100.00 % | 1.2e+01 / 3.1e+02 / 8.2e+02 |
+| `spatio_spectral` | 12 923 | 8 / 8 | 32 | 120 (95) | 3.8 | 100.00 % | 1.9e+02 / 1.3e+03 / 2.9e+03 |
 | `spectral_w48` | 12 923 | 7 / 7 | 48 | 225 (200) | 4.7 | 100.00 % | 1.1e+03 / 3.8e+03 / 8.1e+03 |
 | `spectral_w64` | 12 923 | 7 / 7 | 64 | 225 (200) | 3.5 | 100.00 % | 1.3e+03 / 5.3e+03 / 1.1e+04 |
 

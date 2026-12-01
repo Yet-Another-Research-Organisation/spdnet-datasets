@@ -315,6 +315,17 @@ and 95 % the next. `pure_max_change=0.05` gives the strict version (232
 windows before the class filter; developed_low 9, mixed_forest 5 and grapes 1
 are then dropped: 217 windows, 9 classes).
 
+`merge_classes` is applied before the class filter: a merged class counts the
+windows of all its members and takes the place of the first of them in the
+class order. With the four developed classes merged
+(`merge_classes={"developed_high": "developed", "developed_low": "developed",
+"developed_medium": "developed", "developed_open": "developed"}`), `pure` has 9
+classes and `developed` 83 windows. The covariance series do this
+(section *Covariance series*): with `mode="series"` and `min_dates=10` (353
+windows), the unmerged `developed_low` has no window in fold 4,
+`developed_medium` none in fold 3 and `developed_open` none in fold 1, whereas
+the merged `developed` has 21 / 12 / 12 / 13 / 19 windows in folds 0 to 4.
+
 *Meaning*: can the spectral covariance of one date (or the series) recognise
 a nearly homogeneous land-cover type? It is the closest to a classical
 patch-classification benchmark. *Limits*: few windows per class (a test fold
@@ -417,6 +428,80 @@ ds = AVIRISCAMultilabelDataset(R, band_step=2)                # p = 78
 ds = AVIRISCAMultilabelDataset(R, split="fold2", subset="test")
 (tokens, mask), y = AVIRISCAMultilabelDataset(R, mode="series")[0]
 ```
+
+<!-- covariance-series: generated section, edit write_sections.py -->
+## Covariance series
+
+{class}`~spdnet_datasets.series.CovarianceSeries` cuts each 600 m window (14 dates) into a series of
+covariance tokens (see {doc}`/guide/series` and {doc}`series_overview`). The modes and
+their defaults come from the registry; the first one is the default.
+
+```{series-table} aviris_ca_ml
+```
+
+The series wrap the loader in `mode="series"`, `scenario="pure"`
+(one class at least 75 % of the window in every year), `min_dates=10` (windows with at least 10
+valid dates), with the four developed classes merged into one `developed` class
+(`merge_classes`; unmerged, `developed_low` has no window in fold 4, `developed_medium` none
+in fold 3 and `developed_open` none in fold 1): 9 classes. The scenario and the series mode
+cannot be changed (`ValueError`); the other loader settings can (`loader_kwargs`). The
+sample comes from `AVIRISCAMultilabelDataset.structured_raw`: `(14, 32, 32, 155)` float32
+reflectance clipped to [−0.05, 1.5] as the loader's covariances, NaN pixels kept, every date
+without a loader covariance (padding, failed QC, too few pixels) all NaN.
+
+- `dates` (default, time series): one token per date, p = 155 bands, observations = the valid
+  pixels of the window (up to 1 024), Ledoit-Wolf; the dates without a covariance are masked
+  identity tokens, so T = 14 for every window. The tokens equal the loader's own
+  covariances.
+- `dates_blocks` (vision tokens): every date times 2 × 2 blocks of 16 × 16 pixels (no
+  overlap), one band in two (p = 78), date-major: T = 56, n_t = 256 (n/p = 3.3).
+
+Both modes mask a token whose number of **distinct** pixel rows is below 2p
+(`count_distinct`): some windows hold duplicated or resampled pixels, and 0.27 % of the
+`dates` tokens and 0.9 % of the `dates_blocks` tokens with at least 2p pixels were
+rank-deficient. The column *SPD tokens* counts every token of the 14 dates: 11.4 % of them
+are dates without data (padding or failed QC), so 88 % of the `dates` tokens are SPD, and
+99.7 % of the tokens of the dates with data. Pass `loader_kwargs={"data_dir": ...}` for a local copy of the release (the
+Hugging Face repository is private).
+
+```{note}
+**Known limits.** In the transformer study, p = 166 with T = 14 ran out of GPU memory
+(SPD transformer study, extended report of 2026-11-27, section 15.6, R53), and p = 83 with T = 56 failed in float32 (Cholesky) and took
+760 s per epoch in float64 (SPD transformer study, extended report of 2026-11-27, sections 15.16 and 15.19, R62 and R62b). So `dates`
+(p = 155) is for large-p studies, and `dates_blocks` (p = 78, T = 56) is the practical
+one. 353 windows only, 9 classes of 28 to 77 windows: barren has a single window in fold 1 and
+evergreen_forest 2 in fold 4, so a test or validation fold holds very few of them.
+```
+
+```{dataset-figure} aviris_ca_ml/series_dates
+```
+
+```{dataset-figure} aviris_ca_ml/series_dates_blocks
+```
+
+Measured on the real data (BERTHA, December 2026, default parameters of each mode,
+`describe()`): number of samples, tokens per series, observations per token among the
+unmasked tokens, fraction of SPD (unmasked) tokens and condition number κ of the unmasked
+tokens.
+
+| Mode | Samples | S (max / median) | p | n_t (median, min) | n_t / p | SPD tokens | κ (5 / 50 / 95 %) |
+|---|---|---|---|---|---|---|---|
+| `dates` | 353 | 14 / 14 | 155 | 1 024 (824) | 6.6 | 88.39 % | 5.3e+03 / 3.0e+04 / 1.1e+05 |
+| `dates_blocks` | 353 | 56 / 56 | 78 | 256 (168) | 3.3 | 87.80 % | 1.2e+03 / 4.9e+03 / 1.7e+04 |
+
+The loader needs the release (pass its local copy); every default can be overridden:
+
+```python
+from spdnet_datasets.series import CovarianceSeries, collate_series
+
+release = {"data_dir": "~/aviris-ca-multilabel"}  # local copy of the release
+series = CovarianceSeries("aviris_ca_ml", loader_kwargs=release)  # dates: 14 tokens, p = 155
+series = CovarianceSeries("aviris_ca_ml", "dates_blocks", loader_kwargs=release)  # T = 56
+series = CovarianceSeries("aviris_ca_ml", "dates_blocks", band_step=4,
+                          loader_kwargs=release)  # p = 39
+(tokens, mask), label = series[0]
+```
+<!-- /covariance-series -->
 
 ## How to cite
 
