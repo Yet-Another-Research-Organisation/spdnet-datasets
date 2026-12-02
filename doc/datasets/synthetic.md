@@ -118,6 +118,22 @@ token of the uncorrupted dataset with the same seed.
   $u_i(t+1) = \Gamma_{G(t) \to G(t+1)}\, u_i(t)$ (on a curved space, transport
   depends on the path); they are orthogonal to the first step only.
 
+`df`, `n_obs`, `tangent_noise_std` per class
+: Each takes one value or a list of one value per class, $(\nu_1, \dots, \nu_N)$:
+  the classes share their radius and differ in dispersion around their
+  centres. `df` sets the Wishart degrees of freedom of class $i$ (a small
+  $\nu_i$ spreads the tokens), `n_obs` the number of observations per token
+  with `token_estimator`, and `tangent_noise_std` the std $\sigma_i$ of the
+  per-step noise on the class vector, $u_i(t) \leftarrow u_i(t) + \sigma_i z_i(t)
+  - \frac{1}{N}\sum_j \sigma_j z_j(t)$ with $z_i(t)$ standard Gaussian
+  coordinates: the noise is centred over the classes, so that $G(t)$ stays the
+  centre of the class centres, and the std of the noise of class $i$ is
+  $\big(\sigma_i^2 (1 - \tfrac{2}{N}) + \tfrac{1}{N^2}\sum_j \sigma_j^2\big)^{1/2}$.
+  A list of equal values gives the same output as the single value. Per-class
+  lists are defined for class targets (`target="continuous"` takes single
+  values); the rotating scenario accepts per-class `df` and `n_obs` but no
+  tangent noise.
+
 `token_estimator`, `n_obs`
 : Each token is estimated from $n$ = `n_obs` Gaussian observations
   $x_k \sim \mathcal{N}(0, G_i(t))$ by an estimator of
@@ -133,9 +149,14 @@ token of the uncorrupted dataset with the same seed.
 : A token drawn with probability `noise_fraction` becomes
   $\Sigma + \tfrac{\operatorname{tr}\Sigma}{p}\, N N^\top$, $N \in \mathbb{R}^{p \times p}$
   with $\mathcal{N}(0, \sigma^2/p)$ entries ($\sigma$ = `noise_level`), so
-  that $\mathbb{E}[N N^\top] = \sigma^2 I$: an SPD contamination whose
-  relative size $\sigma^2$ does not depend on the scale of the token. It
-  lowers the condition number and moves the token away from $G_i(t)$.
+  that $\mathbb{E}[N N^\top] = \sigma^2 I$. The noise is relative: it is
+  scaled by the mean eigenvalue $\operatorname{tr}\Sigma / p$ of the token it
+  is added to, so that its size relative to the token, $\sigma^2$, does not
+  depend on the scale of the token (an absolute $\sigma^2 I$ would drown the
+  tokens of small scale and leave the others untouched). It lowers the
+  condition number and moves the token away from $G_i(t)$. The level is
+  common to all classes: it models a class-agnostic corruption, whereas
+  per-class differences go through the dispersion options above.
 
 `ill_conditioned_fraction`, `ill_conditioned_kappa`, `ill_conditioned_by`
 : A token (or every token of a series, `ill_conditioned_by="series"`) drawn

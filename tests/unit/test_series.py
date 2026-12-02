@@ -128,6 +128,57 @@ def test_df_per_class():
     assert dispersion[0] > dispersion[1] > dispersion[2]
 
 
+# --- dispersion per class ---
+
+@pytest.mark.parametrize("name, value", [("df", 50), ("n_obs", 9), ("tangent_noise_std", 0.1)])
+def test_per_class_list_of_equal_values_is_the_scalar(name, value):
+    options = {"token_estimator": "scm"} if name == "n_obs" else {}
+    scalar = generate_series(SeriesConfig(**options, **{name: value}), 4)
+    per_class = generate_series(SeriesConfig(**options, **{name: [value] * 3}), 4)
+    assert torch.equal(scalar.data, per_class.data) and torch.equal(scalar.centres, per_class.centres)
+
+
+def test_n_obs_per_class():
+    config = SeriesConfig(token_estimator="scm", n_obs=[5, 12, 60])
+    series = generate_series(config, 100)
+    report = validate_series(series)
+    assert report["dispersion_q"][0] > report["dispersion_q"][1] > report["dispersion_q"][2]
+    assert report["n_over_p"] == pytest.approx([5 / 3, 4, 20])
+    # the class centres do not depend on the token distribution
+    torch.testing.assert_close(series.centres, generate_series(SeriesConfig(), 100).centres)
+
+
+def test_tangent_noise_std_per_class():
+    """Noise of class i: sigma_i z_i - mean_j sigma_j z_j (centred over the classes)."""
+    std = [0.0, 0.05, 0.3]
+    clean = generate_series(SeriesConfig(n_steps=200), 1)
+    noisy = generate_series(SeriesConfig(n_steps=200, tangent_noise_std=std), 1)
+    coords = ai.affine_invariant_log_coordinates(noisy.centres, noisy.trajectory)
+    clean_coords = ai.affine_invariant_log_coordinates(clean.centres, clean.trajectory)
+    deviation = coords - clean_coords  # (N, T, d)
+    torch.testing.assert_close(deviation.sum(dim=0), torch.zeros_like(deviation[0]), atol=1e-8, rtol=0)
+    observed = deviation.std(dim=(1, 2))
+    sigma = torch.tensor(std, dtype=torch.float64)
+    expected = ((sigma * (1 - 1 / 3)) ** 2 + (sigma**2).sum() / 9 - (sigma / 3) ** 2).sqrt()
+    torch.testing.assert_close(observed, expected, rtol=0.1, atol=0)
+
+
+@pytest.mark.parametrize("options", [{"df": [30, 50]}, {"token_estimator": "scm", "n_obs": [9, 9]},
+                                     {"tangent_noise_std": [0.1, 0.2, 0.3, 0.4]},
+                                     {"token_estimator": "scm", "n_obs": [9, 3, 9]},
+                                     {"target": "continuous", "df": [30, 50, 80]},
+                                     {"target": "continuous", "token_estimator": "scm", "n_obs": [9, 9, 9]},
+                                     {"scenario": "rotating", "tangent_noise_std": [0.1, 0.1, 0.1]}])
+def test_per_class_dispersion_checks(options):
+    with pytest.raises(ValueError):
+        generate_series(SeriesConfig(**options), 2)
+
+
+def test_rotating_scenario_n_obs_per_class():
+    series = generate_series(SeriesConfig(scenario="rotating", token_estimator="scm", n_obs=[5, 9, 60]), 3)
+    assert series.data.shape == (9, 8, 3, 3) and (torch.linalg.eigvalsh(series.data) > 0).all()
+
+
 def test_validate_default_config(series):
     """The default configuration satisfies the spec's separation conditions."""
     report = validate_series(series)

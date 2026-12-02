@@ -46,6 +46,8 @@ Options, all off by default (the default outputs do not change):
   vectors are parallel-transported step by step);
 - tokens: ``token_estimator`` (SCM or Ledoit-Wolf estimated from ``n_obs`` Gaussian
   observations around G_i(t), instead of a Wishart draw);
+- dispersion per class: ``df``, ``n_obs`` and ``tangent_noise_std`` take one value or one value
+  per class (the class radius is common to all classes);
 - corruptions, applied in this order after sampling, each from its own random stream (a token
   that is not corrupted is the token of the uncorrupted dataset): additive SPD noise
   (``noise_level``, ``noise_fraction``), ill-conditioned tokens (``ill_conditioned_fraction``,
@@ -110,8 +112,9 @@ class SeriesConfig:
     """Wishart degrees of freedom, one value or one per class."""
     distribution: str = "wishart"
     """'wishart' or 'inverse_wishart'."""
-    tangent_noise_std: float = 0.0
-    """Std of the per-step tangent noise on each u_i (coordinates at G(t))."""
+    tangent_noise_std: float | list[float] = 0.0
+    """Std of the per-step tangent noise on each u_i (coordinates at G(t)), one value or one per
+    class; the std before the noise is centred over the classes."""
     g0_cond: float = 10.0
     match_log_det: bool = False
     """Wishart only: scale the samples of class i by exp(-E[log det(W/df_i)] / p), so that
@@ -127,11 +130,12 @@ class SeriesConfig:
     """None (Wishart draws) or an estimator of :mod:`spdnet_datasets.core.estimators`
     ("scm", "ledoit_wolf", ...): each token is estimated from ``n_obs`` Gaussian observations
     N(0, G_i(t)), centred by their sample mean; ``df`` is then not used."""
-    n_obs: int | None = None
-    """Observations per token with ``token_estimator`` (at least p + 1)."""
+    n_obs: int | list[int] | None = None
+    """Observations per token with ``token_estimator`` (at least p + 1), one value or one per
+    class."""
     noise_level: float = 0.0
-    """Additive SPD noise: Sigma + (tr(Sigma) / p) N N^T, N (p, p) with N(0, noise_level^2 / p)
-    entries, so that E[N N^T] = noise_level^2 I."""
+    """Additive SPD noise, relative to the scale of each token: Sigma + (tr(Sigma) / p) N N^T, N (p, p)
+    with N(0, noise_level^2 / p) entries, so that E[N N^T] = noise_level^2 I (same level for all classes)."""
     noise_fraction: float = 1.0
     """Probability that a token receives the additive noise (when ``noise_level > 0``)."""
     ill_conditioned_fraction: float = 0.0
@@ -152,10 +156,16 @@ class SeriesConfig:
     seed: int = 0
 
     def df_per_class(self) -> list[int]:
-        if isinstance(self.df, int):
-            return [self.df] * self.n_classes
-        assert len(self.df) == self.n_classes, "one df per class"
-        return list(self.df)
+        return self.per_class("df")
+
+    def per_class(self, name: str) -> list:
+        """Option ``name`` (``df``, ``n_obs``, ``tangent_noise_std``) as one value per class."""
+        value = getattr(self, name)
+        if not isinstance(value, list | tuple):
+            return [value] * self.n_classes
+        if len(value) != self.n_classes:
+            raise ValueError(f"{name}: one value per class ({self.n_classes}), got {len(value)}")
+        return list(value)
 
 
 @dataclass
@@ -259,9 +269,8 @@ def _n_over_p(config: SeriesConfig) -> float | list[float]:
     """Observations per token over p: ``n_obs / p``, or ``df / p`` for Wishart draws (a Wishart
     draw with df degrees of freedom is the SCM of df observations of known mean)."""
     p = config.n_features
-    if config.token_estimator is not None:
-        return config.n_obs / p
-    return config.df / p if isinstance(config.df, int) else [df / p for df in config.df]
+    n = config.n_obs if config.token_estimator is not None else config.df
+    return [k / p for k in n] if isinstance(n, list | tuple) else n / p
 
 
 def _check_config(config: SeriesConfig) -> None:
@@ -288,8 +297,14 @@ def _check_config(config: SeriesConfig) -> None:
                              f"for more than 2 classes)")
         if config.class_angles is not None:
             raise ValueError("class_angles is defined for class_layout='plane'")
+    per_class = {name: isinstance(getattr(config, name), list | tuple)
+                 for name in ("df", "n_obs", "tangent_noise_std")}
+    for name in per_class:
+        config.per_class(name)  # checks the length of a list
+    if config.target == "continuous" and any(per_class.values()):
+        raise ValueError("df, n_obs and tangent_noise_std take a single value for a continuous target")
     if config.token_estimator is not None:
-        if config.n_obs is None or config.n_obs < p + 1:
+        if any(n is None or n < p + 1 for n in config.per_class("n_obs")):
             raise ValueError("token_estimator needs n_obs >= p + 1 (the observations are centred)")
         if config.distribution != "wishart" or config.match_log_det:
             raise ValueError("token_estimator replaces the Wishart draws: distribution and "
@@ -335,13 +350,13 @@ def _transport(config: SeriesConfig, tangent_g0: torch.Tensor, g0: torch.Tensor,
     return tangent
 
 
-def _sample_tokens(config: SeriesConfig, centres: torch.Tensor, df: int, n_samples: int,
+def _sample_tokens(config: SeriesConfig, centres: torch.Tensor, df: int, n_obs: int | None, n_samples: int,
                    generator: torch.Generator, estimator_generator: torch.Generator) -> torch.Tensor:
     """Wishart draws (default) or estimated covariances (``token_estimator``) around ``centres``."""
     if config.token_estimator is None:
         return sample_wishart(centres, df, n_samples, generator,
                               inverse=config.distribution == "inverse_wishart")
-    return sample_covariance(centres, config.n_obs, n_samples, estimator_generator, config.token_estimator)
+    return sample_covariance(centres, n_obs, n_samples, estimator_generator, config.token_estimator)
 
 
 def _stretch_condition(tokens: torch.Tensor, kappa: float) -> torch.Tensor:
@@ -453,8 +468,11 @@ def _generate(config: SeriesConfig, n_series_per_class: int) -> SeriesData:
     tangent = _transport(config, tangent_g0, g0, trajectory)  # (N, T, p, p)
 
     # optional tangent noise, centred over the classes (coordinates at G(t))
-    if config.tangent_noise_std > 0:
-        noise = config.tangent_noise_std * torch.randn(
+    if any(std > 0 for std in config.per_class("tangent_noise_std")):
+        std = config.tangent_noise_std
+        if isinstance(std, list | tuple):  # one std per class
+            std = torch.tensor(std, dtype=dtype)[:, None, None]
+        noise = std * torch.randn(
             n_classes, n_steps, dim, dtype=dtype, generator=generator
         )
         noise = noise - noise.mean(dim=0)
@@ -466,8 +484,9 @@ def _generate(config: SeriesConfig, n_series_per_class: int) -> SeriesData:
 
     # 3. Wishart (or inverse Wishart) samples around each G_i(t), or estimated covariances
     data, labels = [], []
-    for i, df in enumerate(config.df_per_class()):
-        samples = _sample_tokens(config, centres[i], df, n_series_per_class, generator, estimator_generator)
+    for i, (df, n_obs) in enumerate(zip(config.df_per_class(), config.per_class("n_obs"), strict=True)):
+        samples = _sample_tokens(config, centres[i], df, n_obs, n_series_per_class, generator,
+                                 estimator_generator)
         if config.match_log_det:
             assert config.distribution == "wishart", "match_log_det is defined for Wishart samples"
             samples = samples * math.exp(-wishart_log_det_bias(p, df) / p)
@@ -505,7 +524,7 @@ def _rotating_series(
     omega = math.pi / (n_steps - 1)
     steps = torch.arange(n_steps, dtype=g0.dtype)
     data, labels, centres = [], [], []
-    for i, df in enumerate(config.df_per_class()):
+    for i, (df, n_obs) in enumerate(zip(config.df_per_class(), config.per_class("n_obs"), strict=True)):
         phases = 2 * math.pi * torch.rand(n_series_per_class, 1, dtype=g0.dtype, generator=generator)
         angles = phases + speeds[i] * omega * steps  # (n, T)
         coords = config.class_radius * (
@@ -514,7 +533,7 @@ def _rotating_series(
         tangent_g0 = g0_sqrtm @ sym_coordinates_to_matrix(coords, p) @ g0_sqrtm
         tangent = _transport(config, tangent_g0, g0, trajectory)
         series_centres = affine_invariant_exp(trajectory, tangent)  # (n, T, p, p)
-        samples = _sample_tokens(config, series_centres, df, 1, generator, estimator_generator)[0]
+        samples = _sample_tokens(config, series_centres, df, n_obs, 1, generator, estimator_generator)[0]
         data.append(samples)
         centres.append(series_centres)
         labels.append(torch.full((n_series_per_class,), i))
@@ -540,13 +559,12 @@ def _continuous_series(
     """Continuous target: y ~ U[-1, 1] per series, centres Exp_{G(t)}(r y e1(t)); directions (1 or T, d)."""
     p = config.n_features
     assert config.tangent_noise_std == 0 and not config.match_log_det, "not defined for a continuous target"
-    assert isinstance(config.df, int), "one df for a continuous target"
     targets = 2 * torch.rand(n_series, dtype=g0.dtype, generator=generator) - 1
     coords = config.class_radius * targets[:, None, None] * directions  # (n, 1 or T, d) at G(0)
     tangent_g0 = g0_sqrtm @ sym_coordinates_to_matrix(coords, p) @ g0_sqrtm
     tangent = _transport(config, tangent_g0, g0, trajectory)
     centres = affine_invariant_exp(trajectory, tangent)  # (n, T, p, p)
-    data = _sample_tokens(config, centres, config.df, 1, generator, estimator_generator)[0]
+    data = _sample_tokens(config, centres, config.df, config.n_obs, 1, generator, estimator_generator)[0]
     info = {"step_distance": _step_distance(config), "class_radius": config.class_radius,
             "n_over_p": _n_over_p(config)}
     return SeriesData(data, targets, trajectory, centres, info)
@@ -570,7 +588,7 @@ def validate_series(series: SeriesData, quantile: float = 0.95) -> dict:
     - ``mask_fraction``: fraction of masked tokens (0 without masking)
     - ``kappa``: 5, 50 and 95 % quantiles of the condition number of the unmasked tokens
     - ``n_over_p``: observations per token over p (``df / p`` for Wishart draws; a list when
-      ``df`` is given per class)
+      ``df``, or ``n_obs`` with ``token_estimator``, is given per class)
     """
     data, labels, centres = series.data, series.labels, series.centres
     trajectory = series.trajectory
