@@ -40,8 +40,8 @@ expectation over ``y``. ``n_series_per_class * n_classes`` series are drawn, as 
 
 Options, all off by default (the default outputs do not change):
 
-- geometry: ``class_radius`` per class, ``class_layout="orthogonal"`` (one orthonormal tangent
-  direction per class, equidistant classes), ``trajectory="random_walk"`` (G(t) drifts by steps
+- geometry: ``class_layout="orthogonal"`` (one orthonormal tangent direction per class,
+  equidistant classes), ``trajectory="random_walk"`` (G(t) drifts by steps
   of norm ``trajectory_norm / (T - 1)`` in a new random direction at each step, the class
   vectors are parallel-transported step by step);
 - tokens: ``token_estimator`` (SCM or Ledoit-Wolf estimated from ``n_obs`` Gaussian
@@ -93,16 +93,17 @@ class SeriesConfig:
     n_steps: int = 8
     trajectory_norm: float = 6.3
     """Norm of the tangent vector v from G(0) to G(T-1): d_AI(G(0), G(T-1))."""
-    class_radius: float | list[float] = 0.3
-    """Norm r of the class vectors u_i before centring (exact for default angles). A list gives
-    one radius r_i per class: the u_i are then not centred, so that d(G(t), G_i(t)) = r_i exactly
-    and G(t) is a common origin rather than the centre of the class centres."""
+    class_radius: float = 0.3
+    """Norm r of the class vectors u_i before centring (exact for default angles)."""
     class_angles: list[float] | None = None
     """Angles (degrees) of the u_i in their plane; default 360°/N spacing."""
     class_layout: str = "plane"
     """"plane" (the u_i in a plane orthogonal to v, at ``class_angles``) or "orthogonal"
-    (u_i = r_i e_i with orthonormal e_i orthogonal to v: equidistant classes, needs
-    n_classes <= p(p+1)/2 - 1)."""
+    (u_i = r e_i with orthonormal e_i orthogonal to v, then centred: equidistant classes). The
+    tangent space has dimension d = p(p+1)/2, so "orthogonal" needs n_classes <= d - 1
+    (``ValueError`` otherwise): it is meaningful for p >= 3. At p = 2 (d = 3) at most two classes
+    fit, and two classes are equidistant in any layout: "orthogonal" is then the plane layout
+    up to a rotation and a factor 1/sqrt(2) on the distances."""
     trajectory: str = "geodesic"
     """"geodesic" (G(t) on the geodesic G(0) -> Exp_{G(0)}(v)) or "random_walk"."""
     df: int | list[int] = 300
@@ -155,14 +156,6 @@ class SeriesConfig:
             return [self.df] * self.n_classes
         assert len(self.df) == self.n_classes, "one df per class"
         return list(self.df)
-
-    def radius_per_class(self) -> torch.Tensor | float:
-        """``class_radius`` as given (float), or as a (n_classes, 1, 1) tensor (list)."""
-        if isinstance(self.class_radius, int | float):
-            return self.class_radius
-        if len(self.class_radius) != self.n_classes:
-            raise ValueError("class_radius: one radius per class")
-        return torch.tensor(self.class_radius, dtype=torch.float64)[:, None, None]
 
 
 @dataclass
@@ -280,18 +273,19 @@ def _check_config(config: SeriesConfig) -> None:
     for name, allowed in choices.items():
         if getattr(config, name) not in allowed:
             raise ValueError(f"{name} must be one of {allowed}, got {getattr(config, name)!r}")
-    config.radius_per_class()  # checks the length of a list
-    per_class = not isinstance(config.class_radius, int | float)
     if config.scenario == "rotating" and config.n_steps < 2:
         raise ValueError("the rotating scenario needs n_steps >= 2 (the class is a rotation speed)")
     if config.scenario == "rotating" or config.target == "continuous":
-        if per_class or config.class_layout != "plane":
-            raise ValueError("per-class radii and class_layout='orthogonal' are defined for class "
-                             "targets of the static and per_position scenarios")
+        if config.class_layout != "plane":
+            raise ValueError("class_layout='orthogonal' is defined for class targets of the static "
+                             "and per_position scenarios")
     if config.class_layout == "orthogonal":
         if n_classes > p * (p + 1) // 2 - 1:
-            raise ValueError(f"class_layout='orthogonal' needs n_classes <= p(p+1)/2 - 1 = "
-                             f"{p * (p + 1) // 2 - 1}")
+            raise ValueError(f"class_layout='orthogonal' gives each class its own tangent direction "
+                             f"orthogonal to the trajectory: n_classes = {n_classes} needs at least "
+                             f"n_classes + 1 directions, but p = {p} has d = p(p+1)/2 = "
+                             f"{p * (p + 1) // 2} (at most {p * (p + 1) // 2 - 1} classes; p >= 3 "
+                             f"for more than 2 classes)")
         if config.class_angles is not None:
             raise ValueError("class_angles is defined for class_layout='plane'")
     if config.token_estimator is not None:
@@ -442,8 +436,8 @@ def _generate(config: SeriesConfig, n_series_per_class: int) -> SeriesData:
         return _continuous_series(config, n_series_per_class * n_classes, generator, g0, g0_sqrtm, trajectory,
                                   planes[:, 0], estimator_generator)
     assert config.target == "class", f"unknown target {config.target}"
-    radius = config.radius_per_class()
-    if config.class_layout == "orthogonal":  # u_i = r_i e_i, e_i orthonormal and orthogonal to v
+    radius = config.class_radius
+    if config.class_layout == "orthogonal":  # u_i = r e_i, e_i orthonormal and orthogonal to v
         n_frames = n_steps if config.scenario == "per_position" else 1
         frames = torch.stack([_orthonormal_frame(direction, n_classes + 1, generator)[1:]
                               for _ in range(n_frames)])  # (1 or T, N, d)
@@ -452,8 +446,7 @@ def _generate(config: SeriesConfig, n_series_per_class: int) -> SeriesData:
         class_coords = radius * (
             torch.cos(angles)[:, None, None] * planes[None, :, 0] + torch.sin(angles)[:, None, None] * planes[None, :, 1]
         )  # (N, 1 or T, d)
-    if isinstance(radius, float | int):  # per-class radii: no centring, d(G(t), G_i(t)) = r_i
-        class_coords = class_coords - class_coords.mean(dim=0)
+    class_coords = class_coords - class_coords.mean(dim=0)
 
     # tangent vectors at G(0), parallel-transported to every G(t)
     tangent_g0 = g0_sqrtm @ sym_coordinates_to_matrix(class_coords, p) @ g0_sqrtm

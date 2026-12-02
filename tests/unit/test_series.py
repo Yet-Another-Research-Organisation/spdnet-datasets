@@ -482,21 +482,6 @@ def test_estimator_options_are_checked(option):
         generate_series(SeriesConfig(token_estimator="scm", **option), 2)
 
 
-# --- per-class radius ---
-
-def test_per_class_radius_distances():
-    radii = [0.15, 0.3, 0.6]
-    series = generate_series(SeriesConfig(class_radius=radii), 2)
-    distances = ai.affine_invariant_distance(series.trajectory[None], series.centres)  # (N, T)
-    torch.testing.assert_close(distances, torch.tensor(radii, dtype=distances.dtype)[:, None].expand(-1, 8))
-    torch.testing.assert_close(series.info["class_radius"], torch.tensor(radii, dtype=torch.float64))
-
-
-def test_per_class_radius_checks_length():
-    with pytest.raises(ValueError, match="one radius per class"):
-        generate_series(SeriesConfig(class_radius=[0.1, 0.2]), 2)
-
-
 # --- orthogonal layout ---
 
 @pytest.mark.parametrize("scenario", ["static", "per_position"])
@@ -518,20 +503,23 @@ def test_orthogonal_layout_equidistant(scenario):
     assert (off.max() - off.min()) / off.mean() < 0.05
 
 
-def test_orthogonal_layout_per_class_radius():
-    radii = [0.1, 0.2, 0.4]
-    series = generate_series(SeriesConfig(class_layout="orthogonal", class_radius=radii), 2)
-    coords = ai.affine_invariant_log_coordinates(series.centres, series.trajectory)
-    torch.testing.assert_close(coords.norm(dim=-1), torch.tensor(radii, dtype=coords.dtype)[:, None].expand(-1, 8))
-    gram = coords[:, 0] @ coords[:, 0].T
-    torch.testing.assert_close(gram, torch.diag(torch.tensor(radii, dtype=gram.dtype) ** 2), atol=1e-10, rtol=0)
-
-
 @pytest.mark.parametrize("option", [{"n_classes": 6}, {"class_angles": [0.0, 90.0, 180.0]},
                                     {"scenario": "rotating"}, {"target": "continuous"}])
 def test_orthogonal_layout_checks(option):
     with pytest.raises(ValueError):
         generate_series(SeriesConfig(class_layout="orthogonal", **option), 2)
+
+
+def test_orthogonal_layout_at_p2():
+    """p = 2 (d = 3): two classes at most, at distance r sqrt(2) instead of 2 r in the plane."""
+    with pytest.raises(ValueError, match="p >= 3"):
+        generate_series(SeriesConfig(n_features=2, class_layout="orthogonal"), 2)
+    distances = []
+    for layout in ("plane", "orthogonal"):
+        series = generate_series(SeriesConfig(n_features=2, n_classes=2, class_layout=layout), 2)
+        coords = ai.affine_invariant_log_coordinates(series.centres, series.trajectory)
+        distances.append((coords[0] - coords[1]).norm(dim=-1))
+    torch.testing.assert_close(distances[1], distances[0] / math.sqrt(2))
 
 
 # --- random walk ---
@@ -583,7 +571,7 @@ def test_additive_noise_fraction_and_scale():
 
 def test_corruptions_compose():
     config = SeriesConfig(noise_level=0.3, ill_conditioned_fraction=0.1, mask_mode="truncate",
-                          mask_fraction=0.2, trajectory="random_walk", class_radius=[0.2, 0.3, 0.4])
+                          mask_fraction=0.2, trajectory="random_walk", df=[20, 50, 300])
     series = generate_series(config, 20)
     assert (torch.linalg.eigvalsh(series.data) > 0).all()
     assert (series.data[~series.mask] == torch.eye(3, dtype=series.data.dtype)).all()

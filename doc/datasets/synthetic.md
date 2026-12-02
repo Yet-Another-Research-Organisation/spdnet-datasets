@@ -93,20 +93,22 @@ streams of their own, after the tokens: a token that is not corrupted is the
 token of the uncorrupted dataset with the same seed.
 
 `class_radius`
-: A float $r$: $u_i = r(\cos a_i\, e_1 + \sin a_i\, e_2)$, then centred,
-  $u_i \leftarrow u_i - \frac{1}{N}\sum_j u_j$, so that $G(t)$ is the
-  Karcher mean of the class centres. A list $(r_1, \dots, r_N)$:
-  $u_i = r_i(\cos a_i\, e_1 + \sin a_i\, e_2)$ without centring, so that
-  $d_{AI}(G(t), G_i(t)) = r_i$ exactly; $G(t)$ is then a common origin, not
-  the mean of the centres. Classes of small radius are harder.
+: $u_i = r(\cos a_i\, e_1 + \sin a_i\, e_2)$ ($r$ = `class_radius`, the
+  same for every class), then centred, $u_i \leftarrow u_i - \frac{1}{N}\sum_j u_j$,
+  so that $G(t)$ is the Karcher mean of the class centres. Classes that should
+  differ in difficulty differ in dispersion instead (per-class `df`, `n_obs` or
+  `tangent_noise_std`, below).
 
 `class_layout="orthogonal"`
-: $u_i = r_i\, e_i$ with $(v, e_1, \dots, e_N)$ orthonormal, so that
-  $N \le d - 1$. With a common radius, $\|u_i - u_j\| = r\sqrt{2}$ for every
-  pair: the classes are equidistant in the tangent space at $G(t)$ (in
-  affine-invariant distance, up to curvature). After centring,
-  $\|u_i\| = r\sqrt{1 - 1/N}$. In the plane layout, $N \ge 4$ classes are
-  not equidistant. For $p = 2$ ($d = 3$) at most two classes fit.
+: $u_i = r\, e_i$ with $(v, e_1, \dots, e_N)$ orthonormal, then centred, so
+  that $N \le d - 1$: $\|u_i - u_j\| = r\sqrt{2}$ for every pair, the classes
+  are equidistant in the tangent space at $G(t)$ (in affine-invariant
+  distance, up to curvature), and $\|u_i\| = r\sqrt{1 - 1/N}$. In the plane
+  layout, $N \ge 4$ classes are not equidistant. The layout is meaningful for
+  $p \ge 3$: for $p = 2$ ($d = 3$) at most two classes fit (more raise a
+  `ValueError`), and two classes are equidistant in any layout, so that the
+  orthogonal layout is then the plane layout up to a rotation, with distance
+  $r\sqrt{2}$ instead of $2r$.
 
 `trajectory="random_walk"`
 : $G(t+1) = \operatorname{Exp}_{G(t)}(\delta\, w_t)$ with
