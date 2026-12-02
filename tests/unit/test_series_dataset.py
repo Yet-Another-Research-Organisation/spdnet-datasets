@@ -25,8 +25,9 @@ class FakeLoader:
     split, subset, task = "recommended", None, "fine"
     classes = ["a", "b"]
 
-    def __init__(self, data_dir="fake", lengths=None, test_shift=0.0, constant=()):
+    def __init__(self, data_dir="fake", lengths=None, test_shift=0.0, constant=(), flat=()):
         self.data_dir = data_dir
+        self.flat = set(flat)
         self.lengths = lengths or [T] * N
         self.test_shift = test_shift
         self.constant = set(constant)
@@ -48,6 +49,8 @@ class FakeLoader:
             x = x * (1 + self.test_shift)
         if i in self.constant:
             x[:20] = 1.0  # first token constant: not SPD
+        if i in self.flat:
+            x[:] = 1.0  # every token constant: no SPD token at all
         return x
 
 
@@ -158,6 +161,34 @@ def test_degenerate_token_is_masked_identity_and_left_out_of_the_scale(fake):
     train = [ref[i][0] for i in (0, 1, 2, 3)]
     ok = np.concatenate([t.numpy()[m.numpy()] for t, m in train])
     assert s.scale == pytest.approx(geometric_scale(ok))
+
+
+def test_all_masked_samples_are_left_out_and_counted(fake):
+    loader = FakeLoader(data_dir="flat", flat=(2, 9))  # own cache entry
+    s = fake(loader, normalize=True)
+    assert len(s) == N - 2 and s.empty[[2, 9]].all() and s.empty.sum() == 2
+    sp = s.splits["recommended"]
+    assert [len(sp[p]) for p in ("train", "val", "test")] == [3, 4, 3]
+    np.testing.assert_array_equal(s.labels, np.delete(loader.labels, [2, 9]))
+    for part in ("train", "val", "test"):  # split positions follow the exposed samples
+        kept = [i for i in loader.splits["recommended"][part] if i not in (2, 9)]
+        np.testing.assert_array_equal(s.labels[sp[part]], loader.labels[kept])
+    assert all(s[i][0][1].any() for i in range(len(s)))
+    np.testing.assert_array_equal(s.loader_index, np.delete(np.arange(N), [2, 9]))
+    d = s.describe()
+    assert d["n_empty"] == 2 and d["n_empty_parts"] == {"train": 1, "val": 0, "test": 1}
+    assert d["n_unassigned"] == 0 and d["split"] == "recommended"
+    test = fake(loader, subset="test")
+    assert len(test) == 3 and test.scale == pytest.approx(s.scale)
+    np.testing.assert_array_equal(test.labels, loader.labels[[8, 10, 11]])
+    ref = fake(FakeLoader(), normalize=False)
+    assert ref.describe()["n_empty"] == 0 and len(ref) == N
+
+
+def test_unassigned_samples_are_counted(fake):
+    loader = FakeLoader()
+    loader.splits["recommended"]["val"] = loader.splits["recommended"]["val"][:2]
+    assert fake(loader).describe()["n_unassigned"] == 2
 
 
 def test_variable_lengths_and_collate(fake):

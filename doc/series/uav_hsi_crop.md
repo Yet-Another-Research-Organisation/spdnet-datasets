@@ -62,18 +62,19 @@ Share of a window shared with the next one, per cut axis:
 
 ## Measured statistics
 
-Measured on the real data (BERTHA, November 2026 and December 2026, default parameters of each mode,
+Measured on the real data (BERTHA, December 2026, default parameters of each mode,
 `describe()`): number of samples, tokens per series, observations per token among the
 unmasked tokens, fraction of SPD (unmasked) tokens and condition number κ of the unmasked
-tokens.
+tokens. Samples: the series exposed (samples whose tokens are all masked are left out and
+counted; samples in no part of the recommended split, such as a guard band, are counted).
 
 | Mode | Samples | S (max / median) | p | n_t (median, min) | n_t / p | SPD tokens | κ (5 / 50 / 95 %) |
 |---|---|---|---|---|---|---|---|
-| `spectral` | 12 923 | 12 / 12 | 16 | 225 (200) | 14.1 | 100.00 % | 6.1e+01 / 8.7e+02 / 2.2e+03 |
-| `spatial` | 12 923 | 9 / 9 | 16 | 64 (39) | 4.0 | 100.00 % | 1.3e+02 / 3.9e+02 / 8.6e+02 |
-| `spatio_spectral` | 12 923 | 8 / 8 | 32 | 120 (95) | 3.8 | 100.00 % | 1.9e+02 / 1.3e+03 / 2.9e+03 |
-| `spectral_w48` | 12 923 | 7 / 7 | 48 | 225 (200) | 4.7 | 100.00 % | 1.1e+03 / 3.8e+03 / 8.1e+03 |
-| `spectral_w64` | 12 923 | 7 / 7 | 64 | 225 (200) | 3.5 | 100.00 % | 1.3e+03 / 5.3e+03 / 1.1e+04 |
+| `spectral` | 12 923, 16 in no part of the split | 12 / 12 | 16 | 225 (200) | 14.1 | 100.00 % | 6.1e+01 / 8.7e+02 / 2.2e+03 |
+| `spatial` | 12 923, 16 in no part of the split | 9 / 9 | 16 | 64 (39) | 4.0 | 100.00 % | 1.3e+02 / 3.9e+02 / 8.6e+02 |
+| `spatio_spectral` | 12 923, 16 in no part of the split | 8 / 8 | 32 | 120 (95) | 3.8 | 100.00 % | 1.9e+02 / 1.3e+03 / 2.9e+03 |
+| `spectral_w48` | 12 923, 16 in no part of the split | 7 / 7 | 48 | 225 (200) | 4.7 | 100.00 % | 1.1e+03 / 3.8e+03 / 8.1e+03 |
+| `spectral_w64` | 12 923, 16 in no part of the split | 7 / 7 | 64 | 225 (200) | 3.5 | 100.00 % | 1.3e+03 / 5.3e+03 / 1.1e+04 |
 
 ## Restrictions
 
@@ -83,7 +84,9 @@ None: every mode works with the loader's default settings (built by name, the lo
 
 `spatio_spectral` (p = 32, n/p = 3.75): the two halves share a row, and the
 mode was not evaluated in the transformer study (R23 evaluated the `spectral_w48` and
-`spectral_w64` windows).
+`spectral_w64` windows). Recommended split (fold 0): 6 663 / 3 104 / 3 140 windows; every
+code is in train, but six codes lie in a single 480-pixel block and are in train only, and
+nine codes are absent from validation and nine from test (see {doc}`/datasets/uav_hsi_crop`).
 
 ## Usage
 

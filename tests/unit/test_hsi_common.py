@@ -6,6 +6,7 @@ import pytest
 from spdnet_datasets.core import assert_no_window_overlap
 from spdnet_datasets.hyperspectral._common import (
     block_kfold_split,
+    cover_classes,
     purity_grid_windows,
     valid_pixels,
     window_boxes,
@@ -78,3 +79,61 @@ def test_block_kfold_split_separates_scenes():
     sp = block_kfold_split(pos, y, window=15, block=50, n_splits=2, fold=0, scene=scene)
     # identical positions in two scenes are not an overlap
     assert sp["dropped"] == 0
+
+
+def test_cover_classes_moves_whole_groups_into_train():
+    # class 2 lives in a single group that falls in test: it is moved to train
+    y = np.array([0, 1, 0, 1, 0, 1, 2, 2, 0, 1, 0, 3, 3, 0])
+    groups = np.array([0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 6, 6, 7])
+    parts = {"train": np.flatnonzero(np.isin(groups, [0, 1, 6])),
+             "val": np.flatnonzero(np.isin(groups, [2, 7])),
+             "test": np.flatnonzero(np.isin(groups, [3, 4, 5]))}
+    out = cover_classes(parts, y, groups)
+    assert out["moved"][0] == (3, "test", "train")
+    assert set(y[out["train"]]) == {0, 1, 2, 3}
+    # a single-group class stays in train; the other parts keep every class they held
+    assert 2 not in set(y[out["test"]]) and {0, 1} <= set(y[out["test"]])
+    assert {0, 1} <= set(y[out["val"]])
+    # groups are never split and the parts stay a partition
+    for name in ("train", "val", "test"):
+        others = np.concatenate([out[o] for o in ("train", "val", "test") if o != name])
+        assert not set(groups[out[name]]) & set(groups[others])
+    assert sorted(np.concatenate([out[p] for p in ("train", "val", "test")])) == list(range(14))
+
+
+def test_cover_classes_fills_test_from_a_class_with_two_train_groups():
+    y = np.array([0, 1, 0, 1, 4, 0, 4, 1, 0, 1])
+    groups = np.array([0, 0, 1, 1, 2, 3, 4, 5, 6, 6])
+    parts = {"train": np.flatnonzero(np.isin(groups, [0, 1, 2, 4])),
+             "val": np.flatnonzero(groups == 6), "test": np.flatnonzero(np.isin(groups, [3, 5]))}
+    out = cover_classes(parts, y, groups)
+    assert {4} <= set(y[out["train"]]) and {4} <= set(y[out["test"]])
+    assert out["moved"] == [(2, "train", "test")]
+
+
+def test_cover_classes_is_a_no_op_when_every_part_has_every_class():
+    y = np.array([0, 1, 0, 1, 0, 1])
+    groups = np.array([0, 0, 1, 1, 2, 2])
+    parts = {"train": np.array([0, 1]), "val": np.array([2, 3]), "test": np.array([4, 5])}
+    out = cover_classes(parts, y, groups)
+    assert out["moved"] == []
+    for name in parts:
+        np.testing.assert_array_equal(out[name], parts[name])
+
+
+def test_block_kfold_split_cover_puts_every_class_in_train():
+    rng = np.random.default_rng(0)
+    pos = rng.integers(0, 500, size=(600, 2))
+    y = rng.integers(0, 3, size=600)
+    rare = (pos[:, 0] < 100) & (pos[:, 1] < 100)  # one 100-pixel block only
+    y[rare] = 3
+    for fold in range(5):
+        plain = block_kfold_split(pos, y, window=15, block=100, fold=fold)
+        sp = block_kfold_split(pos, y, window=15, block=100, fold=fold, cover=True)
+        assert set(y[sp["train"]]) == {0, 1, 2, 3}
+        if 3 in set(y[plain["train"]]):
+            assert sp["moved"] == []
+            np.testing.assert_array_equal(sp["test"], plain["test"])
+        boxes = window_boxes(pos, 15)
+        for a, b in (("train", "val"), ("train", "test"), ("val", "test")):
+            assert_no_window_overlap(boxes[sp[a]], boxes[sp[b]])

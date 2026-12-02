@@ -44,13 +44,15 @@ def test_default_mode_on_real_data(family, tmp_path):
         check_spd(tokens[mask])
         np.testing.assert_array_equal(tokens[~mask], np.broadcast_to(np.eye(d["p"]),
                                                                       tokens[~mask].shape))
-        obs, _ = series.tokenize(i)
+        obs, _ = series.tokenize(series.loader_index[i])
         for k in np.flatnonzero(mask)[:4]:
             ref = estimate_covariance(obs[k], series.estimator, check=False) * series.scale
             np.testing.assert_allclose(tokens[k], ref, rtol=1e-6, atol=1e-10 * np.abs(ref).max())
+    kept = series.loader_index  # loader rows, all-masked samples left out
     for split, parts in series.loader.splits.items():
         for part, idx in parts.items():
-            np.testing.assert_array_equal(series.splits[split][part], idx)
+            np.testing.assert_array_equal(kept[series.splits[split][part]],
+                                          np.asarray(idx)[np.isin(idx, kept)])
     again = CovarianceSeries(name, mode, loader_kwargs={**loader_kwargs, "verbose": False},
                              cache_dir=tmp_path, verbose=False)
     assert again.cache_path == series.cache_path and again.scale == series.scale

@@ -290,8 +290,54 @@ def _near(coords_a, coords_b, gap):
     return d < gap
 
 
+def cover_classes(parts, y, groups, order=("train", "test", "val")):
+    """Move whole groups between parts so that every class reaches the parts of ``order``.
+
+    ``parts`` maps part names to index arrays (a partition of the grouped samples). For each
+    part of ``order`` in turn and each class missing from it (rarest class first), the
+    smallest group holding the class is moved there from another part, provided that this
+    part keeps every class it held (``train`` may take a group from any part: a class absent
+    from ``train`` cannot be learnt). A class held by a single group can therefore be in one
+    part only (``train`` first). Groups are never split. Deterministic.
+
+    Returns
+    -------
+    dict of the new index arrays and ``moved``: list of ``(group, from, to)``.
+    """
+    y, groups = np.asarray(y), np.asarray(groups)
+    where = {}
+    for name, idx in parts.items():
+        for g in np.unique(groups[np.asarray(idx, dtype=int)]):
+            where[g] = name
+    sizes = dict(zip(*np.unique(groups, return_counts=True), strict=True))
+    members = {g: set(np.unique(y[groups == g])) for g in where}
+    held = lambda name: set().union(*(members[g] for g in where if where[g] == name))  # noqa: E731
+    counts = dict(zip(*np.unique(y, return_counts=True), strict=True))
+    moved = []
+    for target in order:
+        for c in sorted(set(counts) - held(target), key=lambda c: (counts[c], str(c))):
+            donors = []
+            for g in sorted(where, key=lambda g: (sizes[g], str(g))):
+                src = where[g]
+                if src == target or c not in members[g]:
+                    continue
+                if target != "train" or src == "train":
+                    rest = set().union(*(members[h] for h in where if where[h] == src and h != g))
+                    if not held(src) <= rest:
+                        continue
+                donors.append(g)
+            if donors:
+                g = donors[0]
+                moved.append((g, where[g], target))
+                where[g] = target
+    out = {name: np.flatnonzero(np.isin(groups, [g for g in where if where[g] == name]))
+           for name in parts}
+    out["moved"] = moved
+    return out
+
+
 def block_kfold_split(positions, y, *, window, block, n_splits=5, fold=0, seed=0,
-                      scene=None):
+                      scene=None, cover=False):
     """Train/val/test split on square spatial blocks, without overlapping windows.
 
     Blocks of ``block`` pixels (per scene) are the groups of a
@@ -299,7 +345,9 @@ def block_kfold_split(positions, y, *, window, block, n_splits=5, fold=0, seed=0
     ``fold``, val = fold ``fold + 1`` and train = the other folds. Val and test
     windows closer than ``window`` (Chebyshev distance between top-left
     corners, i.e. overlapping) to a training window are removed, and so are
-    test windows overlapping a validation window.
+    test windows overlapping a validation window. With ``cover``, whole blocks
+    are first moved between the parts by :func:`cover_classes` so that every
+    class is in train (and, when it spans enough blocks, in test and val).
 
     Returns
     -------
@@ -318,14 +366,21 @@ def block_kfold_split(positions, y, *, window, block, n_splits=5, fold=0, seed=0
     test = folds[fold][1]
     val = folds[(fold + 1) % n_splits][1]
     train = np.setdiff1d(np.arange(len(pos)), np.concatenate([test, val]))
+    moved = []
+    if cover:
+        parts = cover_classes({"train": train, "val": val, "test": test}, y, groups)
+        train, val, test, moved = parts["train"], parts["val"], parts["test"], parts["moved"]
     coords = pos.astype(float)
     coords[:, 0] += sc * 1e7
     n_before = len(val) + len(test)
     val = val[~_near(coords[val], coords[train], window)]
     test = test[~_near(coords[test], coords[train], window)]
     test = test[~_near(coords[test], coords[val], window)]
-    return {"train": train, "val": val, "test": test,
-            "dropped": n_before - len(val) - len(test)}
+    out = {"train": train, "val": val, "test": test,
+           "dropped": n_before - len(val) - len(test)}
+    if cover:
+        out["moved"] = moved
+    return out
 
 
 def group_kfold_split(y, groups, *, n_splits=5, fold=0, seed=0):
