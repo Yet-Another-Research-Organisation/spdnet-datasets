@@ -62,11 +62,6 @@ counted; samples in no part of the recommended split, such as a guard band, are 
 
 None: every mode works with the loader's default settings (built by name, the loader estimates its own covariance with Ledoit-Wolf, see {doc}`/guide/series`).
 
-## Known limits
-
-On Chikusei the Euclidean mirror beats the SPD transformer by 6.0 points
-(SPD transformer study, extended report of 2026-11-27, section 11.6, R10).
-
 ## Usage
 
 Every default can be overridden by name:

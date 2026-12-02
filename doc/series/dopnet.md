@@ -65,7 +65,7 @@ None: every mode works with the loader's default settings (built by name, the lo
 ## Known limits
 
 The gestures have different lengths: T varies from 1 to 21 tokens, so a model
-needs padding and masks (`collate_series`; SPD transformer study, extended report of 2026-11-27, sections 11.3 and E.7, R5).
+needs padding and masks (`collate_series`).
 
 ## Usage
 

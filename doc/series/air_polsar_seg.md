@@ -98,8 +98,7 @@ use" none: "other" has one cell in each part of the recommended split, and some 
 folds have no "other" cell in a part; the 4 tokens make a short series. The guard band of the
 split (training and validation cells touching a test cell are removed) leaves cells in no
 part: 162 for `descriptors_p16` and 18 for `descriptors_p48` (`describe()["n_unassigned"]`).
-Neither mode was evaluated in the transformer study (the GLCM bounds are fixed constants
-measured on the `recommended` training cells).
+The GLCM bounds are fixed constants measured on the `recommended` training cells.
 
 ## Usage
 

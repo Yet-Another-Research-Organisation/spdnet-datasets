@@ -59,12 +59,6 @@ counted; samples in no part of the recommended split, such as a guard band, are 
 - `temporal`: none.
 - `spectro_temporal`: built by name, the loader gets `features="logmel"`.
 
-## Known limits
-
-On ESC-50, GTZAN and BirdSet the SPD transformer has no advantage over its
-Euclidean mirror (equal on GTZAN and BirdSet, mirror ahead by 1.8 points on ESC-50; SPD transformer study, extended report of 2026-11-27,
-section 11.6, R10).
-
 ## Usage
 
 Every default can be overridden by name:

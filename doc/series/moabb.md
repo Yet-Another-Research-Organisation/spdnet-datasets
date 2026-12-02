@@ -56,9 +56,7 @@ counted; samples in no part of the recommended split, such as a guard band, are 
 ## Known limits
 
 The tokens of Cho2017 are ill-conditioned (κ median 6e7, 95 % quantile 5e8,
-measured here). In the transformer study the EEG signal is weak: 50 to 55 % accuracy on the
-UEA EEG sets MotorImagery and FingerMovements (SPD transformer study, extended report of 2026-11-27, section 12.10, R22; not measured on
-Cho2017).
+measured here).
 
 ## Usage
 

@@ -70,13 +70,9 @@ counted; samples in no part of the recommended split, such as a guard band, are 
 
 ## Known limits
 
-On ESC-50, GTZAN and BirdSet the SPD transformer has no advantage over its
-Euclidean mirror (equal on GTZAN and BirdSet; SPD transformer study, extended report of 2026-11-27, section 11.6, R10). With the former
-5 s excerpt the tokens of BirdSet were ill-conditioned: log10 κ up to 7.3 (SPD transformer study, extended report of 2026-11-27, section
-11.3); the 15 s excerpt and its longer windows were not evaluated in the report. `temporal`:
-23 % of the recordings are shorter than 15 s: their series are shorter (down to one token)
-and padded with masked tokens in a batch, and a few of their last windows hold fewer frames
-(`n_t` down to 42 for `temporal`, 35 for `spectro_temporal`).
+`temporal`: 23 % of the recordings are shorter than 15 s: their series are
+shorter (down to one token) and padded with masked tokens in a batch, and a few of their last
+windows hold fewer frames (`n_t` down to 42 for `temporal`, 35 for `spectro_temporal`).
 
 ## Usage
 

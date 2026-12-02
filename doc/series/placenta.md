@@ -73,7 +73,7 @@ or saturated: every token of 1 (`spectral`), 443 (`spatial`) and 43 (`spatio_spe
 windows is masked, and these windows are left out of the series (`describe()["n_empty"]`).
 A few kept tokens are ill-conditioned but below the `1e12` threshold of `check_spd`: κ above
 1e8 for 4 (`spectral`, largest 1.0e9), 15 (`spatial`, 1.6e10) and 5 (`spatio_spectral`,
-6.9e8) tokens. Not evaluated in the transformer study.
+6.9e8) tokens.
 
 ## Usage
 

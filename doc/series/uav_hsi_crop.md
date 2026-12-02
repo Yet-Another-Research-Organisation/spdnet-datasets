@@ -16,8 +16,8 @@ The modes and their defaults come from the registry; the first one is the defaul
 and 7–15: they share one row) times 4 windows of 32 bands spread evenly over the 100 (starts 0,
 23, 45, 68: about 28 % overlap): 8 tokens of p = 32, n_t = 120 (n/p = 3.75), Ledoit-Wolf.
 It replaces the former quadrants × windows of 16 bands (28 tokens, p = 16): larger p, shorter
-series. `spectral_w48` and `spectral_w64` are the R23 large-p series (`uav_w48`, `uav_w64`:
-windows of 48 bands at step 8, of 64 at step 6, Ledoit-Wolf, `cover=False`).
+series. `spectral_w48` and `spectral_w64` are the large-p series (windows of 48 bands at
+step 8, of 64 at step 6, Ledoit-Wolf, `cover=False`).
 
 ## Diagrams
 
@@ -82,11 +82,10 @@ None: every mode works with the loader's default settings (built by name, the lo
 
 ## Known limits
 
-`spatio_spectral` (p = 32, n/p = 3.75): the two halves share a row, and the
-mode was not evaluated in the transformer study (R23 evaluated the `spectral_w48` and
-`spectral_w64` windows). Recommended split (fold 0): 6 663 / 3 104 / 3 140 windows; every
-code is in train, but six codes lie in a single 480-pixel block and are in train only, and
-nine codes are absent from validation and nine from test (see {doc}`/datasets/uav_hsi_crop`).
+`spatio_spectral` (p = 32, n/p = 3.75): the two halves share a row. Recommended
+split (fold 0): 6 663 / 3 104 / 3 140 windows; every code is in train, but six codes lie in a
+single 480-pixel block and are in train only, and nine codes are absent from validation and
+nine from test (see {doc}`/datasets/uav_hsi_crop`).
 
 ## Usage
 

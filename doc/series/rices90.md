@@ -82,7 +82,7 @@ None: every mode works with the loader's default settings (built by name, the lo
 
 `spatio_spectral` (p = 32, S = 4): a short series; the smallest grains give
 halves of fewer than 2p pixels (masked tokens), and the variety is confounded with the
-session (warning above). Not evaluated in the transformer study.
+session (warning above).
 
 ## Usage
 
