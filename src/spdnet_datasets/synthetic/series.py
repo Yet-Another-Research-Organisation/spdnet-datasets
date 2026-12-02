@@ -58,14 +58,11 @@ Options, all off by default (the default outputs do not change):
 ``n_steps=1`` gives plain covariance generation (the trajectory is ``G(0)``), except for the
 rotating scenario, which needs two steps.
 
-I.i.d. covariance datasets (one generator for all synthetic data): with ``n_steps=1``,
-``class_centres`` replaces step 2 by an i.i.d. construction of the class centres, from eigenvalue
-profiles (``"spectral"``, :func:`spectral_centres`) or from per-class perturbations of a random SPD
-matrix (``"perturbed"``, :func:`perturbed_centres`), and ``distribution="isospectral"`` adds a token
-distribution with the spectrum of the centre and Haar eigenvectors (:func:`sample_isospectral`).
-The former ``ScaleMatrixGeneratorDiagonal``, ``ScaleMatrixGeneratorBlock`` and ``WishartGenerator``
-(module ``data_generator``, deprecated) are thin wrappers of :func:`generate_series`. The formulas
-are on the documentation page *Synthetic data*.
+``distribution="isospectral"`` draws tokens with the spectrum of their centre and Haar
+eigenvectors (:func:`sample_isospectral`). I.i.d. covariance datasets around spectral or perturbed
+class centres (:func:`spectral_centres`, :func:`perturbed_centres`) are drawn by
+:class:`~spdnet_datasets.synthetic.simulators.WishartSimulator`, with the samplers of this module.
+The formulas are on the documentation page *Synthetic data*.
 """
 
 import math
@@ -78,7 +75,6 @@ from yetanotherspdnet.functions.spd_geometries.affine_invariant import (
     affine_invariant_distance,
     affine_invariant_exp,
     affine_invariant_exp_coordinates,
-    affine_invariant_mean,
     affine_invariant_parallel_transport,
 )
 from yetanotherspdnet.functions.spd_linalg import (
@@ -127,14 +123,6 @@ class SeriesConfig:
     isospectral_blocks: list[int] | None = None
     """'isospectral' only: sizes of the diagonal blocks of Q (summing to p), Q = diag(Q_1, ...,
     Q_k) with independent Haar Q_j; None for a single block (Q Haar on O(p))."""
-    class_centres: str = "tangent"
-    """Construction of the class centres: "tangent" (default, G_i(t) = Exp_{G(t)}(u_i(t))),
-    "spectral" (:func:`spectral_centres`) or "perturbed" (:func:`perturbed_centres`). The last two
-    are i.i.d. constructions without time axis: they need ``n_steps=1`` and the static scenario."""
-    centre_options: dict = field(default_factory=dict)
-    """Keyword arguments of :func:`spectral_centres` or :func:`perturbed_centres` (besides
-    ``n_features`` and ``n_classes``); the ``seed`` of :func:`perturbed_centres` defaults to
-    ``seed``."""
     tangent_noise_std: float | list[float] = 0.0
     """Std of the per-step tangent noise on each u_i (coordinates at G(t)), one value or one per
     class; the std before the noise is centred over the classes."""
@@ -400,9 +388,6 @@ def perturbed_centres(
     return torch.from_numpy(np.array(centres))
 
 
-_CENTRES = {"spectral": spectral_centres, "perturbed": perturbed_centres}
-
-
 def wishart_log_det_bias(p: int, df: int) -> float:
     """E[log det(X X^T / df)], X of shape (p, df) with N(0, 1) entries (Wishart W(I, df) / df)."""
     i = torch.arange(1, p + 1, dtype=torch.float64)
@@ -460,8 +445,7 @@ def _check_config(config: SeriesConfig) -> None:
     choices = {"class_layout": ("plane", "orthogonal"), "trajectory": ("geodesic", "random_walk"),
                "ill_conditioned_by": ("token", "series"), "mask_mode": (None, "random", "truncate"),
                "token_estimator": (None, *ESTIMATORS),
-               "distribution": ("wishart", "inverse_wishart", "isospectral"),
-               "class_centres": ("tangent", *_CENTRES)}
+               "distribution": ("wishart", "inverse_wishart", "isospectral")}
     for name, allowed in choices.items():
         if getattr(config, name) not in allowed:
             raise ValueError(f"{name} must be one of {allowed}, got {getattr(config, name)!r}")
@@ -499,18 +483,6 @@ def _check_config(config: SeriesConfig) -> None:
         if config.distribution != "isospectral" or sum(blocks) != p or min(blocks) < 1:
             raise ValueError("isospectral_blocks: positive block sizes summing to p, with "
                              "distribution='isospectral'")
-    if config.class_centres == "tangent":
-        if config.centre_options:
-            raise ValueError("centre_options needs class_centres='spectral' or 'perturbed'")
-    else:
-        tangent_only = {"n_steps": config.n_steps != 1, "scenario": config.scenario != "static",
-                        "target": config.target != "class", "class_layout": config.class_layout != "plane",
-                        "class_angles": config.class_angles is not None,
-                        "tangent_noise_std": any(std != 0 for std in config.per_class("tangent_noise_std"))}
-        if any(tangent_only.values()):
-            raise ValueError(f"class_centres={config.class_centres!r} builds i.i.d. class centres "
-                             f"(n_steps=1, static scenario, class target): "
-                             f"{[k for k, v in tangent_only.items() if v]} do not apply")
     for name in ("noise_fraction", "ill_conditioned_fraction", "mask_fraction"):
         if not 0 <= getattr(config, name) <= 1:
             raise ValueError(f"{name} must be in [0, 1]")
@@ -623,8 +595,6 @@ def _generate(config: SeriesConfig, n_series_per_class: int) -> SeriesData:
     dtype = torch.float64
     generator = torch.Generator().manual_seed(config.seed)
     estimator_generator = _stream(config, "estimator")
-    if config.class_centres != "tangent":
-        return _iid_series(config, n_series_per_class, generator, estimator_generator)
 
     # 1. trajectory G(t) along the geodesic G(0) -> Exp_{G(0)}(v), or a random walk from G(0)
     g0 = random_SPD(p, cond=config.g0_cond, dtype=dtype, generator=generator)
@@ -690,21 +660,6 @@ def _generate(config: SeriesConfig, n_series_per_class: int) -> SeriesData:
 
     # 3. tokens around each G_i(t)
     radius = class_coords.norm(dim=-1).amax(dim=-1)
-    return _sample_classes(config, n_series_per_class, trajectory, centres, radius, generator, estimator_generator)
-
-
-def _iid_series(config: SeriesConfig, n_series_per_class: int, generator: torch.Generator,
-                estimator_generator: torch.Generator) -> SeriesData:
-    """i.i.d. class centres (``class_centres`` "spectral" or "perturbed"), a single step.
-
-    The trajectory is the affine-invariant mean of the class centres.
-    """
-    options = dict(config.centre_options)
-    if config.class_centres == "perturbed":
-        options.setdefault("seed", config.seed)
-    centres = _CENTRES[config.class_centres](config.n_features, config.n_classes, **options)[:, None]
-    trajectory = affine_invariant_mean(centres[:, 0], n_iterations=50)[None]  # (1, p, p)
-    radius = affine_invariant_distance(trajectory[None], centres)[:, 0]
     return _sample_classes(config, n_series_per_class, trajectory, centres, radius, generator, estimator_generator)
 
 

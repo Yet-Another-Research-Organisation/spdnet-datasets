@@ -1,4 +1,4 @@
-"""Tests for the i.i.d. synthetic generators (spdnet_datasets.synthetic.data_generator)."""
+"""Tests for the former i.i.d. synthetic generators (spdnet_datasets.synthetic.data_generator)."""
 
 import numpy as np
 import pytest
@@ -45,7 +45,7 @@ def test_generate_eigenvalues(position, scaled):
     np.testing.assert_allclose(generate_eigenvalues(3, 4.0, 4.0, "linspace"), [4.0, 2.5, 1.0], rtol=1e-14)
 
 
-# --- the i.i.d. generators are thin wrappers of generate_series (same distributions) ---
+# --- the i.i.d. generators are thin wrappers of WishartSimulator (same distributions) ---
 
 from scipy.stats import ortho_group  # noqa: E402
 
@@ -56,8 +56,6 @@ from spdnet_datasets.synthetic.series import (  # noqa: E402
     perturbed_centres,
     sample_isospectral,
     sample_wishart,
-    spectral_centres,
-    validate_series,
 )
 
 SPECTRAL = {"max_value": 10.0, "conditioning": 20.0, "mode": "geomspace", "n_discriminant": 2,
@@ -85,7 +83,7 @@ def test_wrappers_warn_and_helpers_do_not():
             warnings.simplefilter("always")
             cls(4, 2, seed=0)
         assert len(caught) == 1 and caught[0].category is DeprecationWarning
-        assert "generate_series" in str(caught[0].message)
+        assert "WishartSimulator(" in str(caught[0].message)
         assert caught[0].filename == __file__  # points at the caller
     with pytest.deprecated_call(match="multiply them by df"):
         data_generator.WishartGenerator(4, 2)
@@ -201,35 +199,19 @@ def test_sample_isospectral_keeps_the_spectrum(blocks):
         torch.testing.assert_close(samples[:, 0, 0], torch.full((500,), 3.0, dtype=torch.float64))
 
 
-@pytest.mark.parametrize("centres", ["spectral", "perturbed"])
-def test_iid_class_centres_in_generate_series(centres):
-    options = SPECTRAL if centres == "spectral" else {"conditioning": 50.0, "perturbation_strength": 0.5}
-    config = SeriesConfig(n_features=4, n_steps=1, class_centres=centres, centre_options=options, df=40)
-    series = generate_series(config, 50)
-    assert series.data.shape == (150, 1, 4, 4) and series.centres.shape == (3, 1, 4, 4)
-    expected = (spectral_centres(4, 3, **SPECTRAL) if centres == "spectral"
-                else perturbed_centres(4, 3, seed=config.seed, **options))
-    assert torch.equal(series.centres[:, 0], expected)
-    report = validate_series(series)
-    assert report["min_eigval"] > 0 and report["step_distance"] == 0 and report["n_over_p"] == 10
-    # the trajectory is the affine-invariant mean of the centres
-    from yetanotherspdnet.functions.spd_geometries import affine_invariant as ai
-
-    log = ai.affine_invariant_log(series.trajectory, series.centres[:, 0]).sum(dim=0)
-    torch.testing.assert_close(log, torch.zeros_like(log), atol=1e-8, rtol=0)
-
-
 @pytest.mark.parametrize("options", [
-    {"class_centres": "spectral", "n_steps": 2},
-    {"class_centres": "spectral", "n_steps": 1, "scenario": "per_position"},
-    {"class_centres": "perturbed", "n_steps": 1, "tangent_noise_std": [0.0, 0.1, 0.0]},
-    {"class_centres": "eigen", "n_steps": 1},
-    {"centre_options": {"conditioning": 10.0}},
     {"distribution": "isospectral", "isospectral_blocks": [1, 1]},
     {"isospectral_blocks": [1, 2]},
     {"distribution": "isospectral", "match_log_det": True},
     {"distribution": "gaussian"},
 ])
-def test_iid_options_are_checked(options):
+def test_series_distribution_options_are_checked(options):
     with pytest.raises(ValueError):
         generate_series(SeriesConfig(**options), 2)
+
+
+@pytest.mark.parametrize("name", ["class_centres", "centre_options"])
+def test_iid_centres_moved_to_wishart_simulator(name):
+    """The i.i.d. class centres are options of WishartSimulator, not of SeriesConfig."""
+    with pytest.raises(TypeError):
+        SeriesConfig(**{name: "spectral" if name == "class_centres" else {}})

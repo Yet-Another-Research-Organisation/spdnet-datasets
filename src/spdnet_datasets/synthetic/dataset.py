@@ -15,18 +15,19 @@ class SimulationDataset(Dataset):
 
     def __init__(
         self,
-        data: np.ndarray,
-        labels: np.ndarray,
+        data: np.ndarray | torch.Tensor,
+        labels: np.ndarray | torch.Tensor,
         dtype: torch.dtype = torch.float64,
     ):
         """
         Args:
-            data: SPD matrices of shape (n_samples, matrix_size, matrix_size).
+            data: SPD matrices of shape (n_samples, matrix_size, matrix_size), e.g. the
+                ``data`` of a simulator result.
             labels: Class labels of shape (n_samples,).
             dtype: Torch dtype for the data tensors.
         """
-        self.data = torch.from_numpy(data).to(dtype)
-        self.labels = torch.from_numpy(labels).long()
+        self.data = torch.as_tensor(data).to(dtype)
+        self.labels = torch.as_tensor(labels).long()
         self.dtype = dtype
 
     def __len__(self) -> int:
@@ -45,8 +46,8 @@ class SimulationDataset(Dataset):
 
 
 def create_dataloaders(
-    data: np.ndarray,
-    labels: np.ndarray,
+    data: np.ndarray | torch.Tensor,
+    labels: np.ndarray | torch.Tensor,
     batch_size: int = 12,
     val_ratio: float = 0.1,
     test_ratio: float = 0.2,
@@ -58,7 +59,8 @@ def create_dataloaders(
     Create train / validation / test dataloaders from raw data arrays.
 
     Args:
-        data: SPD matrices of shape (n_samples, matrix_size, matrix_size).
+        data: SPD matrices of shape (n_samples, matrix_size, matrix_size): arrays, or the
+            ``data`` of a simulator result (:mod:`spdnet_datasets.synthetic.simulators`).
         labels: Class labels.
         batch_size: Batch size for all dataloaders.
         val_ratio: Fraction of data used for validation.

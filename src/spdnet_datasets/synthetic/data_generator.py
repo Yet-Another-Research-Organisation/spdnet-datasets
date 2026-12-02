@@ -1,11 +1,11 @@
 """
-Former i.i.d. generators of SPD classification datasets, now thin wrappers of the series generator.
+Former i.i.d. generators of SPD classification datasets, now thin wrappers of
+:class:`~spdnet_datasets.synthetic.simulators.WishartSimulator`.
 
-The three classes below are deprecated: each builds a :class:`~spdnet_datasets.synthetic.series.SeriesConfig`
-with ``n_steps=1`` and calls :func:`~spdnet_datasets.synthetic.series.generate_series`, so that all
-synthetic data share one sampling code path. They keep their signatures, the ``info`` dictionaries
-and the distribution of their outputs, but not the exact draws (numpy / scipy random streams before,
-torch now):
+The three classes below are deprecated: each draws its samples with a ``WishartSimulator``, so that
+all synthetic data share one sampling code path. They keep their signatures, the ``info``
+dictionaries and the distribution of their outputs, but not the exact draws (numpy / scipy random
+streams before, torch now):
 
 - ``ScaleMatrixGeneratorDiagonal``: ``class_centres="spectral"``, ``distribution="isospectral"``;
 - ``ScaleMatrixGeneratorBlock``: the same with ``isospectral_blocks=[p // 2, p - p // 2]``, then a
@@ -23,13 +23,8 @@ from typing import Literal
 import numpy as np
 import torch
 
-from .series import (
-    SeriesConfig,
-    generate_eigenvalues,
-    generate_series,
-    perturbed_centres,
-    sample_wishart,
-)
+from .series import generate_eigenvalues, perturbed_centres, sample_wishart
+from .simulators import WishartSimulator
 
 
 def shuffle_data(
@@ -45,7 +40,7 @@ def shuffle_data(
 
 def _deprecated(name: str, replacement: str, note: str = "", stacklevel: int = 3) -> None:
     warnings.warn(
-        f"{name} is deprecated; use generate_series(SeriesConfig(n_steps=1, {replacement}, ...)) "
+        f"{name} is deprecated; use WishartSimulator({replacement}, ...) "
         f"of spdnet_datasets.synthetic{note} (same distribution, different random draws)",
         DeprecationWarning,
         stacklevel=stacklevel,
@@ -110,11 +105,11 @@ class _SpectralGenerator:
         options = {"max_value": max_value, "conditioning": conditioning, "mode": mode,
                    "n_discriminant": n_discriminant, "discriminant_position": discriminant_position,
                    "class_separation_ratio": class_separation_ratio}
-        config = SeriesConfig(n_features=self.matrix_size, n_classes=self.n_classes, n_steps=1,
-                              class_centres="spectral", centre_options=options,
-                              distribution="isospectral", isospectral_blocks=self._blocks(),
-                              seed=_draw_seed(self.rng))
-        data = self._rotate(generate_series(config, n_samples_per_class).data[:, 0].numpy())
+        simulator = WishartSimulator(n_features=self.matrix_size, n_classes=self.n_classes,
+                                     n_per_class=n_samples_per_class, class_centres="spectral",
+                                     centre_options=options, distribution="isospectral",
+                                     isospectral_blocks=self._blocks(), seed=_draw_seed(self.rng))
+        data = self._rotate(simulator.sample().data.numpy())
         eigenvalues_per_class = [
             generate_eigenvalues(self.matrix_size, max_value, conditioning, mode, n_discriminant,
                                  discriminant_position, class_idx=c,
@@ -138,8 +133,8 @@ class ScaleMatrixGeneratorDiagonal(_SpectralGenerator):
     Deprecated: SPD matrices ``Q diag(lambda_c) Q^T`` with a Haar rotation ``Q`` per sample.
 
     Each sample of class ``c`` has the spectrum ``lambda_c`` exactly; the classes differ only
-    through their eigenvalues. Same distribution as ``generate_series(SeriesConfig(n_steps=1,
-    class_centres="spectral", distribution="isospectral", ...))``.
+    through their eigenvalues. Same distribution as ``WishartSimulator(class_centres="spectral",
+    distribution="isospectral", ...)``.
     """
 
     _name = "ScaleMatrixGeneratorDiagonal"
@@ -152,9 +147,9 @@ class ScaleMatrixGeneratorBlock(_SpectralGenerator):
 
     ``L_1`` holds the ``p // 2`` largest eigenvalues of the class profile and ``L_2`` the others;
     ``Q_1, Q_2`` are Haar rotations drawn per sample and ``R`` a Haar rotation drawn once, in the
-    constructor. Same distribution as ``generate_series(SeriesConfig(n_steps=1,
-    class_centres="spectral", distribution="isospectral", isospectral_blocks=[p // 2, p - p // 2],
-    ...))`` followed by the congruence by ``R``.
+    constructor. Same distribution as ``WishartSimulator(class_centres="spectral",
+    distribution="isospectral", isospectral_blocks=[p // 2, p - p // 2], ...)`` followed by the
+    congruence by ``R``.
     """
 
     _name = "ScaleMatrixGeneratorBlock"
@@ -193,9 +188,9 @@ class WishartGenerator:
     The scale matrix ``S_c`` of class ``c`` is :func:`~spdnet_datasets.synthetic.series.perturbed_centres`
     (bit for bit the former one). ``discriminant_position="small"``: ``W^{-1}(S_c, df)``, of mean
     ``S_c / (df - p - 1)``; otherwise ``W(S_c, df)``, of mean ``df S_c`` (scipy parametrisation).
-    Same distribution as ``generate_series(SeriesConfig(n_steps=1, class_centres="perturbed",
-    ...))`` times ``df`` (Wishart) or ``1 / (df - p - 1)`` (inverse Wishart): the series generator
-    draws samples whose mean is the centre.
+    Same distribution as ``WishartSimulator(class_centres="perturbed", ...)`` times ``df``
+    (Wishart) or ``1 / (df - p - 1)`` (inverse Wishart): the simulator draws samples whose mean is
+    the centre.
     """
 
     def __init__(
@@ -257,13 +252,15 @@ class WishartGenerator:
         inverse = discriminant_position == "small"
         self._generate_scales(conditioning, perturbation_strength)  # global torch seed, as before
         seed = _draw_seed(self.rng)
-        if not inverse or df > p + 1:  # series generator (mean = centre), rescaled to scipy's scale
+        if not inverse or df > p + 1:  # simulator (mean = centre), rescaled to scipy's scale
             options = {"conditioning": conditioning, "perturbation_strength": perturbation_strength,
                        "seed": self.seed}
-            config = SeriesConfig(n_features=p, n_classes=self.n_classes, n_steps=1, df=df,
-                                  class_centres="perturbed", centre_options=options,
-                                  distribution="inverse_wishart" if inverse else "wishart", seed=seed)
-            data = generate_series(config, n_samples_per_class).data[:, 0]
+            simulator = WishartSimulator(n_features=p, n_classes=self.n_classes,
+                                         n_per_class=n_samples_per_class, df=df,
+                                         class_centres="perturbed", centre_options=options,
+                                         distribution="inverse_wishart" if inverse else "wishart",
+                                         seed=seed)
+            data = simulator.sample().data
             data = data / (df - p - 1) if inverse else data * df
         else:  # inverse Wishart with df in {p, p + 1} has no mean: scale parametrisation
             scales = perturbed_centres(p, self.n_classes, conditioning, perturbation_strength, seed=self.seed)
