@@ -180,6 +180,16 @@ distinct observation rows instead: a token with fewer than `2p` distinct pixels 
 however many duplicated (resampled) pixels it has. A masked token is the identity matrix and its
 `mask` entry is `False`. Nothing is regularised silently: `describe()` reports the
 fraction of SPD tokens, and the {doc}`series pages </series/index>` give it for the real data.
+The condition-number threshold is the one of the single covariances (`check_spd`, `1e12`):
+a token below it is kept, even when it is ill-conditioned (the series pages report the 5, 50
+and 95 % quantiles of κ, and their known limits the extreme tokens).
+
+A sample whose tokens are **all masked** carries no covariance: like the samples a loader
+discards for too few observations, it is left out of the series and of every split (the split
+positions are renumbered), and `describe()` counts it (`n_empty`, and `n_empty_parts` per
+part of the split). On the real data this happens to Placenta windows and to silent ESC-50
+clips. `describe()["n_unassigned"]` counts the kept samples that lie in no part of the
+split, such as the guard band of a spatial split.
 
 The series of a dataset can have different lengths (audio clips, Dop-NET gestures).
 `series[i]` returns the tokens of sample `i` only; {func}`~spdnet_datasets.series.collate_series`

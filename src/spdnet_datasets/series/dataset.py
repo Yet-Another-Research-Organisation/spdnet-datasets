@@ -179,6 +179,10 @@ class CovarianceSeries(Dataset):
     - ``mean`` (``return_mean=True``): ``(S_i, p)`` float64 token means times ``sqrt(s)``
       (zero for a masked token).
 
+    A sample whose tokens are all masked carries no covariance: it is left out of the
+    exposed samples and of every split, and counted by :meth:`describe` (``n_empty``), like
+    the samples a loader discards for too few observations.
+
     ``S_i`` varies from sample to sample when the sample length does (audio clips, Dop-NET
     gestures): use :func:`collate_series`, which pads with masked identity tokens.
 
@@ -410,15 +414,33 @@ class CovarianceSeries(Dataset):
     def _setup_split(self, subset):
         ds = self.loader
         splits = getattr(ds, "splits", {}) or {}
+        valid = np.arange(self._mask.shape[1])[None] < self.lengths[:, None]
+        # samples without any unmasked token carry no covariance: left out of every split and
+        # of the exposed samples, and counted (describe(): n_empty, n_empty_parts)
+        self.empty = ~(self._mask & valid).any(axis=1)
+        keep = np.flatnonzero(~self.empty)
+        self.n_empty_parts = {
+            name: {part: int(self.empty[np.unique(np.asarray(idx, dtype=int))].sum())
+                   for part, idx in parts.items()} for name, parts in splits.items()}
+        position = np.full(len(ds), -1)
+        position[keep] = np.arange(len(keep))
+        splits = {name: {part: position[np.asarray(idx, dtype=int)][
+                             position[np.asarray(idx, dtype=int)] >= 0]
+                         for part, idx in parts.items()} for name, parts in splits.items()}
         self.scale = 1.0
         if self.normalize:
-            train = np.unique(np.asarray(splits[self.split]["train"], dtype=int))
+            train = keep[np.unique(splits[self.split]["train"])]
             mask = self._mask[train]
             if mask.any():
                 self.scale = geometric_scale(np.asarray(self._tokens[train])[mask])
-        index = np.arange(len(ds))
+        index = keep
+        assigned = np.zeros(len(keep), bool)
+        for idx in splits.get(self.split, {}).values():
+            assigned[np.asarray(idx, dtype=int)] = True
+        # samples of the split in none of its parts (e.g. a guard band between parts)
+        self.n_unassigned = int((~assigned).sum()) if self.split in splits else 0
         if subset is not None:
-            index = np.asarray(splits[self.split][subset], dtype=int)
+            index = keep[np.asarray(splits[self.split][subset], dtype=int)]
             splits = {}
         self.subset = subset
         self._index = index
@@ -428,6 +450,9 @@ class CovarianceSeries(Dataset):
         self.groups = None if groups is None else np.asarray(groups)[index]
         self.classes = list(getattr(ds, "classes", []))
         if self.verbose:
+            if self.empty.any():
+                print(f"CovarianceSeries({self.name!r}, {self.mode.name!r}): "
+                      f"{int(self.empty.sum())} samples without any unmasked token left out")
             print(f"CovarianceSeries({self.name!r}, {self.mode.name!r}): {len(index)} samples, "
                   f"S <= {self._tokens.shape[1]}, p = {self._tokens.shape[-1]}, "
                   f"{100 * self.masked_fraction():.2f} % masked tokens, scale {self.scale:.3e}")
@@ -471,8 +496,14 @@ class CovarianceSeries(Dataset):
         ``n_t_over_p``, ``spd_fraction`` (unmasked tokens), ``kappa`` (5, 50 and 95 %
         quantiles of the condition number of the unmasked tokens, on at most 2 000 samples) and
         ``n_short`` (samples with fewer than the mode's ``min_tokens`` tokens: kept, padded by
-        :func:`collate_series`) and ``n_loader`` (samples of the wrapped loader, before
-        :meth:`series_samples` recovers the others).
+        :func:`collate_series`), ``n_loader`` (samples of the wrapped loader, before
+        :meth:`series_samples` recovers the others), ``n_empty`` (samples whose tokens are all
+        masked: left out of the series and of every split), ``n_empty_parts`` (the same per
+        part of ``split``), ``n_unassigned`` (kept samples in no part of ``split``, e.g. the
+        guard band of a spatial split) and ``split``.
+
+        The token statistics (``S``, ``n_t``, ``spd_fraction``, ``kappa``) cover every cached
+        sample, the empty ones included.
         """
         p = self._tokens.shape[-1]
         valid = np.arange(self._mask.shape[1])[None] < self.lengths[:, None]
@@ -488,7 +519,9 @@ class CovarianceSeries(Dataset):
                 "n_t_over_p": n_t / p, "spd_fraction": float(self._mask[valid].mean()),
                 "kappa": [float(q) for q in np.quantile(kappa, [0.05, 0.5, 0.95])],
                 "n_short": int((self.lengths < self.mode.min_tokens).sum()),
-                "n_loader": int(self.n_loader)}
+                "n_loader": int(self.n_loader), "n_empty": int(self.empty.sum()),
+                "n_empty_parts": dict(self.n_empty_parts.get(self.split, {})),
+                "n_unassigned": self.n_unassigned, "split": self.split}
 
 
 def collate_series(batch):
