@@ -10,21 +10,7 @@ from spdnet_datasets.core.config import dataset_path
 
 pytest.importorskip("yetanotherspdnet")
 
-from types import SimpleNamespace  # noqa: E402
-
-from yetanotherspdnet.functions.spd_geometries import affine_invariant as _ai  # noqa: E402
-
-from spdnet_datasets.synthetic import series as _series  # noqa: E402
-
-# released yetanotherspdnet functions, plus the helpers of the series module
-ai = SimpleNamespace(
-    affine_invariant_exp=_ai.affine_invariant_exp,
-    affine_invariant_log=_ai.affine_invariant_log,
-    affine_invariant_mean=_ai.affine_invariant_mean,
-    affine_invariant_parallel_transport=_ai.affine_invariant_parallel_transport,
-    affine_invariant_distance=_series.affine_invariant_distance,
-    affine_invariant_log_coordinates=_series.affine_invariant_log_coordinates,
-)
+from yetanotherspdnet.functions.spd_geometries import affine_invariant as ai  # noqa: E402
 
 from spdnet_datasets.synthetic.series import (  # noqa: E402
     SeriesConfig,
