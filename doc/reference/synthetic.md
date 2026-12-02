@@ -1,6 +1,9 @@
 # Synthetic data
 
 ```{eval-rst}
+.. automodule:: spdnet_datasets.synthetic.series
+   :members:
+
 .. automodule:: spdnet_datasets.synthetic.data_generator
    :members:
 
