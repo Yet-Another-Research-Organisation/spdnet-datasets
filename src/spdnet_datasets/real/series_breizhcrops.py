@@ -8,7 +8,7 @@ of mean parcel reflectances, Brittany 2017, 9 crop classes (class mapping of the
   n >= 2p would need 8 clear dates per quarter, which keeps about 15 % of the parcels (67 of 463 in a sample of
   the training region): the default ``min_dates = 3`` is a documented derogation and needs ``allow_small_n=True``
   (otherwise :class:`spdnet_datasets.core.InsufficientSamplesError` is raised before reading anything).
-- ``pooled`` (baseline B3, no series): one covariance over all the clear dates of the year, (N, 1, 4, 4).
+- ``pooled`` (input of the SPDNet baseline BiMap-ReEig-BatchNorm-LogEig, no series): one covariance over all the clear dates of the year, (N, 1, 4, 4).
 - Official regional split (paper): frh01 + frh02 train, frh03 validation, frh04 test (distinct departments, a real
   spatial shift), each capped by a stratified subsample drawn once (seed 0): ``caps`` = (train, val, test).
 """

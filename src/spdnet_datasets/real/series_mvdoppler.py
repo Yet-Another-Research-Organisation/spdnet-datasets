@@ -4,7 +4,7 @@ Covariance series from MVDoppler (atlas v2 sheet "mvdoppler"): mmWave Doppler sn
 
 - Token (atlas series "S1_fenetres64"): view x, log amplitude, the 64 central Doppler bins averaged by 4 (p = 16),
   Ledoit-Wolf covariance over windows of 64 frames, step 32 (T = 7 time windows, n/p = 4).
-- ``pooled`` (baseline B3, no series): one covariance over the 256 frames, (N, 1, 16, 16).
+- ``pooled`` (input of the SPDNet baseline BiMap-ReEig-BatchNorm-LogEig, no series): one covariance over the 256 frames, (N, 1, 16, 16).
 - Official subject-disjoint folds (design_table.csv): folds 1 + 2 train, fold 0 validation, fold 3 test, each
   capped by a stratified subsample drawn once (seed 0): ``caps`` = (train, val, test). Snapshots of one recording
   overlap by 50 % but never cross folds. Files without the HDF5 signature are skipped (two zero-filled files in the

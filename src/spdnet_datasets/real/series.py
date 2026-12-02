@@ -329,7 +329,7 @@ def ci4r_series(
 ) -> tuple:
     """(n_images, T, p, p) covariances of the 77 GHz spectrograms over time windows, activity labels, columns
     per covariance (n_images,), recording session per image. ``pooled_cov``: one covariance over all the columns,
-    (n_images, 1, p, p) (baseline B3, no series); ``n_obs`` is then the number of columns of each image.
+    (n_images, 1, p, p) (input of the SPDNet baseline BiMap-ReEig-BatchNorm-LogEig, no series); ``n_obs`` is then the number of columns of each image.
     Every column is kept (no silent removal of the all-zero ones); a constant window (null covariance) becomes an
     identity token (masked, E8), with a warning giving their count. ``return_mean``: also the (n_images, T, p)
     window means."""
@@ -373,7 +373,7 @@ def pastis_series(
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray, dict]:
     """(n_parcels, n_dates, 10, 10) covariances of the Sentinel-2 bands over each parcel, at the acquisitions
     nearest an evenly spaced calendar grid; labels in 0..17; pixels per parcel; {"split": 0 train / 1 val / 2 test}.
-    ``pooled``: one covariance over the pixels of all the dates, (n_parcels, 1, 10, 10) (baseline B3, no series)."""
+    ``pooled``: one covariance over the pixels of all the dates, (n_parcels, 1, 10, 10) (input of the SPDNet baseline BiMap-ReEig-BatchNorm-LogEig, no series)."""
     import ast
     import datetime
     import json

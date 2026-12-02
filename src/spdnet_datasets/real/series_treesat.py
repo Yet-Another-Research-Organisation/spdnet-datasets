@@ -26,7 +26,7 @@ MIN_PIXELS = 2 * N_BANDS
 
 def treesat_patch(path: str, estimator: str = "ledoit_wolf", pooled: bool = False) -> tuple[np.ndarray, np.ndarray]:
     """One .h5 patch -> (12, 10, 10) monthly covariances (identity when < 20 clear pixels), clear pixels per month.
-    ``pooled``: (1, 10, 10), one covariance over the clear pixels of the valid months (baseline B3, no series)."""
+    ``pooled``: (1, 10, 10), one covariance over the clear pixels of the valid months (input of the SPDNet baseline BiMap-ReEig-BatchNorm-LogEig, no series)."""
     import h5py
 
     with h5py.File(path, "r") as h5:

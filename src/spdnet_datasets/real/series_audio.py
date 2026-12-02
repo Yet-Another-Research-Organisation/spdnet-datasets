@@ -5,7 +5,7 @@ script ``audio_common.py``): log-mel spectrogram (64 bands, window ~46 ms, hop =
 of ``window_s`` seconds (step = half a window). Positions are time windows: they carry no identity of their own
 (a sound event can fall in any window).
 
-- ``pooled`` (baseline B3, no series): one covariance over the frames of the valid windows instead.
+- ``pooled`` (input of the SPDNet baseline BiMap-ReEig-BatchNorm-LogEig, no series): one covariance over the frames of the valid windows instead.
 - Clips without any valid window are dropped. Windows whose samples are more than half exact zeros (padding silence, 216 ESC-50 clips are mostly silent),
   whose covariance has a null trace, or truncated to fewer than 2p = 40 frames (clips shorter than a window)
   become identity tokens (masked, E8); series are padded with the identity up to ``t_max``.
@@ -63,7 +63,7 @@ def _decode(blob: bytes, start_s: float | None = None, duration_s: float | None 
 def mfcc_window_series(x: np.ndarray, sr: int, window_s: float, t_max: int, pooled: bool = False) -> np.ndarray:
     """Signal -> (t_max, 20, 20) Ledoit-Wolf covariances of the 20 MFCC per time window, identity for silent windows
     and after the last window. ``pooled``: (1, 20, 20), one covariance over the frames of the valid windows
-    (baseline B3, no series; identity when none is valid)."""
+    (input of the SPDNet baseline BiMap-ReEig-BatchNorm-LogEig, no series; identity when none is valid)."""
     n_fft = int(2 ** round(np.log2(0.046 * sr)))
     hop = n_fft // 4
     if len(x) < n_fft:
