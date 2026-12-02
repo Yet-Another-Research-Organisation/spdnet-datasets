@@ -22,7 +22,7 @@ sample whose horizon leaves its block is dropped (purge), so no label straddles 
 Dates, windows and labels do not depend on p: only the number of assets changes. Samples whose label cannot be
 computed (missing market returns, e.g. NaN in the French factors) are dropped, with a warning giving their count.
 
-Data location (not part of the LISTIC dataset tree): pass ``root``, or set ``SPDNET_FRENCH_ROOT`` (folder of the
+Data location (not under ``SPDNET_DATA_ROOT``): pass ``root``, or set ``SPDNET_FRENCH_ROOT`` (folder of the
 Kenneth French CSV files) / ``SPDNET_BINANCE_ROOT`` (folder of the Binance 1 h kline zip files).
 """
 

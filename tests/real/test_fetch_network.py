@@ -10,7 +10,7 @@ from spdnet_datasets.core.fetch import download, sha256sum
 from spdnet_datasets.sar.cpazmal import HF_REVISION
 
 URL = f"https://huggingface.co/datasets/musmb/CPAZMaL/resolve/{HF_REVISION}/dataset/CPAZMaL.txt"
-# sha256 of the local copy SAR/PAZ_S1_proc_v2/CPAZMaL.txt (BERTHA), not of the download
+# sha256 of the local copy SAR/PAZ_S1_proc_v2/CPAZMaL.txt, not of the download
 SHA256 = "1abd2c9ea7a332f75cbe91a6bd74ccf7b0ca687fa3e0775cad79ebeb3a96e99d"
 GIT_OID = "49ae02f090f1915325e70ff6dca8438de1cf6d79"  # Hugging Face tree API (git blob sha1)
 

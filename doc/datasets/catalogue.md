@@ -77,7 +77,7 @@ chip. Split with `stratified: true`.
 
 ```yaml
 name: fusar
-path: /DATA
+path: /path/to/data
 subdir: FUSAR_Ship1.0
 min_samples_per_class: 30
 max_samples_per_class: 350

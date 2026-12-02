@@ -33,7 +33,7 @@ covariance raises ``ValueError``).
 Leakage
 -------
 - Within each protocol, train and test share no file name and no file content
-  (md5 of every chip, measured on BERTHA): ``assert_no_duplicates`` holds.
+  (md5 of every chip): ``assert_no_duplicates`` holds.
 - Across protocols the chips are *reused*: every protocol is a re-partition of
   the same pool (e.g. Slant_Range: 13 112 test chips of ``EOC_depression`` are
   training chips of ``SOC_40classes``). Never pre-train on one protocol and

@@ -117,8 +117,8 @@ whole), 6.2 % without a detected event (excerpt from the start). The
 covariance-series modes use the same 15 s. `crop_s` is
 part of the cache key, so changing it recomputes the covariances.
 
-Exclusions (listed in `dataset.excluded`), measured on BERTHA with the 15 s
-default: 80 recordings of the 5 185, so 5 105 are kept. `XC539245` (easwar1)
+Exclusions (listed in `dataset.excluded`), measured on the full copy with the
+15 s default: 80 recordings of the 5 185, so 5 105 are kept. `XC539245` (easwar1)
 has 35 non-silent frames for 2p = 40, the sample covariance matrix (SCM) of
 `XC592530` (blutit) is not positive definite (smallest eigenvalue −1.5·10⁻¹²),
 and 78 SCM are numerically singular (condition number above 10¹²), mostly tits

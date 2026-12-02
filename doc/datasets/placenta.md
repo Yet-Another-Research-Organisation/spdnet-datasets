@@ -47,10 +47,10 @@ Direct, no account: Zenodo record
 `imagettes/`, `fetch_placenta()` downloads the four zips of the annotated images
 P007-P101 (7.86 GB, md5 of the record checked) into
 `<cache>/Hyperspectral_Placenta_Dataset/downloads/` and rebuilds the windows with
-`utils.placenta_preprocess.build_windows` (same rule as the LISTIC extraction,
-written image by image). On BERTHA the rebuild gives the same 77 203 windows of
-81 images, and the 24 519 windows of P007-P030 are bit-identical to the local
-copy. The other files of the record (16.7 GB) are not used.
+`utils.placenta_preprocess.build_windows` (same rule as the prepared `imagettes/`
+windows, written image by image). The rebuild gives the same 77 203 windows of
+81 images, and the 24 519 windows of P007-P030 are bit-identical to the
+prepared `imagettes/` windows. The other files of the record (16.7 GB) are not used.
 
 ```python
 fetch_placenta(archive="~/Downloads/placenta")  # folder with the four zips or their folders

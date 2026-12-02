@@ -497,8 +497,8 @@ def uav_series(
 ) -> tuple:
     """(n_windows, T, b, b) spectral-window covariances, crop labels (0 .. C-1), pixels per window, spatial groups;
     with ``return_mean``, also the (n_windows, T, b) window means. Default root:
-    ``<SPDNET_DATA_ROOT>/HYPERSPECTRAL/UAV-HSI-Crop/XJM_W15_T80`` (on BERTHA the prepared windows only exist
-    outside the canonical copy: pass ``root``)."""
+    ``<SPDNET_DATA_ROOT>/HYPERSPECTRAL/UAV-HSI-Crop/XJM_W15_T80`` (pass ``root`` when the prepared windows
+    live elsewhere)."""
     root = data_root(root, "HYPERSPECTRAL", "UAV-HSI-Crop", "XJM_W15_T80")
     images = np.load(os.path.join(root, "uav_windows_data.npy"), mmap_mode="r")  # (N, w, w, bands)
     crops = np.load(os.path.join(root, "uav_windows_labels.npy")).astype(int)

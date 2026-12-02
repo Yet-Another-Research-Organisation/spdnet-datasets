@@ -4,7 +4,7 @@ No absolute path is hard-coded in the dataset modules: they all resolve their
 directories through these functions, which read environment variables.
 
 - ``SPDNET_DATA_ROOT``: root of the read-only dataset copies, laid out as
-  ``<root>/<DOMAIN>/<Name>`` (default ``/DATA/DATASET``, the LISTIC convention).
+  ``<root>/<DOMAIN>/<Name>`` (default ``~/spdnet_data``).
 - ``SPDNET_CACHE_DIR``: writable directory for downloads, preprocessed tensors
   and covariances (default ``~/.cache/spdnet_datasets``).
 """
@@ -12,12 +12,12 @@ directories through these functions, which read environment variables.
 import os
 from pathlib import Path
 
-DEFAULT_DATA_ROOT = "/DATA/DATASET"
+DEFAULT_DATA_ROOT = "~/spdnet_data"
 DEFAULT_CACHE_DIR = "~/.cache/spdnet_datasets"
 
 
 def get_data_root() -> Path:
-    """Return the dataset root (``$SPDNET_DATA_ROOT`` or ``/DATA/DATASET``)."""
+    """Return the dataset root (``$SPDNET_DATA_ROOT`` or ``~/spdnet_data``)."""
     return Path(os.environ.get("SPDNET_DATA_ROOT", DEFAULT_DATA_ROOT)).expanduser()
 
 

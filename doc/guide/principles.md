@@ -54,7 +54,7 @@ computed with `yetanotherspdnet.functions.m_estimators`
 ## Where the data live
 
 Datasets are read from `$SPDNET_DATA_ROOT/<DOMAIN>/<Name>` (default
-`/DATA/DATASET`), which is never written to. Downloads, preprocessed tensors and
+`~/spdnet_data`), which is never written to. Downloads, preprocessed tensors and
 covariances go to `$SPDNET_CACHE_DIR` (default `~/.cache/spdnet_datasets`).
 See {doc}`fetch`.
 

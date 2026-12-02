@@ -29,9 +29,8 @@ zips of the annotated images P007-P101 (7.86 GB, md5 of the Zenodo record checke
 into ``<cache_dir>/Hyperspectral_Placenta_Dataset/downloads/``, extracts each into a
 folder named after it and rebuilds the windows with
 :func:`spdnet_datasets.utils.placenta_preprocess.build_windows` (same rule as the
-LISTIC extraction; checked on BERTHA: same 77 203 windows of 81 images, and the 24 519
-windows of P007-P030 are bit-identical to the local
-``imagettes/``). The other files of the record (P001-P006 without dye, dye samples,
+prepared ``imagettes/`` windows: same 77 203 windows of 81 images, and the 24 519
+windows of P007-P030 are bit-identical to the prepared ``imagettes/``). The other files of the record (P001-P006 without dye, dye samples,
 references, raw measurements: 16.7 GB) are not used. Already downloaded::
 
     fetch_placenta(archive="~/Downloads/placenta")   # folder with the four zips

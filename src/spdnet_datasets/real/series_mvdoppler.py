@@ -8,7 +8,7 @@ Covariance series from MVDoppler: mmWave Doppler snapshots of 1.28 s (128 Dopple
 - Official subject-disjoint folds (design_table.csv): folds 1 + 2 train, fold 0 validation, fold 3 test, each
   capped by a stratified subsample drawn once (seed 0): ``caps`` = (train, val, test). Snapshots of one recording
   overlap by 50 % but never cross folds. Files without the HDF5 signature are skipped (two zero-filled files in the
-  BERTHA copy, 9/11: phone_call_02515, texting_12478).
+  reference copy, 9/11: phone_call_02515, texting_12478).
 
 .. note::
    :class:`spdnet_datasets.series.CovarianceSeries` now builds these series on top of the main

@@ -95,7 +95,7 @@ and the notes. The records are in `doc/tools/series_stats/stats.jsonl`:
 record; `write_sections.py` and `measured_table.py` rewrite the series pages and the table
 below from the records.
 
-Measured values (BERTHA, November 2026; December 2026 for BirdSet, AIR-PolSAR-Seg, AVIRIS,
+Measured values (November 2026; December 2026 for BirdSet, AIR-PolSAR-Seg, AVIRIS,
 DeepHS-Fruit, HyperPistachio and the `spatio_spectral` modes of kaggle_wheat, uav, placenta
 and rices90; default parameters; *SPD tokens* counts every token up to each sample's length,
 masked dates without data included):

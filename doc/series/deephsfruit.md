@@ -45,7 +45,7 @@ Share of a window shared with the next one, per cut axis:
 
 ## Measured statistics
 
-Measured on the real data (BERTHA, December 2026, loader computed from the raw cubes,
+Measured on the real data (December 2026, loader computed from the raw cubes,
 ripeness mode, VIS camera, default parameters of each mode, SCM, every sample: the 596
 cubes of the three v2 annotation files; the loader excludes none and no token is masked).
 Classes: 156 overripe, 300 perfect, 140 unripe; `by_fruit` split 356 / 120 / 120

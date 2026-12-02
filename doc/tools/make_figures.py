@@ -1,6 +1,6 @@
 """Build the figures of a dataset page (Plotly figures, written by figures_io.py).
 
-Run on a machine that holds the data (BERTHA); the documentation build only
+Run on a machine that holds the data (``SPDNET_DATA_ROOT``); the documentation build only
 embeds the resulting files, so the CI never needs the datasets::
 
     python doc/tools/make_figures.py pastis_r --kwargs '{"scenario": "A"}' --split official

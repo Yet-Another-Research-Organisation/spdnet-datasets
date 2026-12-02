@@ -7,9 +7,9 @@ import numpy as np
 from spdnet_datasets.real.uav import UAVLegacyDataset as UAVDataset
 from tests.conftest import DATA_ROOT, skip_if_missing
 
-# The prepared windows (MJK_N_W15_T80, ...) were not moved to the canonical
-# HYPERSPECTRAL/UAV-HSI-Crop (which only holds source/); they stay in the
-# legacy /DATA/Hyperspectral directory next to the dataset root.
+# The prepared windows (MJK_N_W15_T80, ...) are not in the canonical
+# HYPERSPECTRAL/UAV-HSI-Crop (which only holds source/); they are looked for in
+# a legacy Hyperspectral/ directory next to the dataset root.
 UAV_DIR = DATA_ROOT.parent / "Hyperspectral" / "UAV-HSI-Crop"
 
 
@@ -62,7 +62,7 @@ def test_multi_scene_uses_per_sample_cov_paths():
 
 
 def test_multi_scene_cov_paths_synthetic(tmp_path):
-    """Same regression on a synthetic two-scene tree (no /DATA needed)."""
+    """Same regression on a synthetic two-scene tree (no local data needed)."""
     for scene, n in (("MJK_N_W15_T80", 3), ("MJK_S", 4)):
         scene_dir = tmp_path / scene
         scene_dir.mkdir()

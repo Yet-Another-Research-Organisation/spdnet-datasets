@@ -15,7 +15,7 @@ option ({doc}`/datasets/catalogue`) goes in the same dictionary.
 |---|---|---|---|
 | **Which dataset** | `name` | required | Name under which the loader is registered (`"hyperleaf"`, `"hdm05"`, …) |
 | **Where** | `path` | required | Data root; becomes the `data_dir` of the dataset |
-| | `subdir` | none | Joined to `path` (`/DATA` + `HyperLeaf2024`) |
+| | `subdir` | none | Joined to `path` (`/path/to/data` + `HyperLeaf2024`) |
 | **Subset** | `max_classes`, `classes` | all | `max_classes` classes drawn at random (fixed seed 42, independent of `seed`), or an explicit list |
 | | `max_samples_per_class` | all | Cap per class (drawn with `seed`) |
 | **Split** | `val_ratio`, `test_ratio` | 0.1, 0.2 | Fractions of the whole dataset |
@@ -59,7 +59,7 @@ In `spdnet-training`, the `dataset` config group holds exactly these keys:
 ```yaml
 # configs/dataset/hdm05.yaml
 name: hdm05
-path: /DATA
+path: /path/to/data
 subdir: HDM05
 scaling_factor: 190.0
 batch_size: 16

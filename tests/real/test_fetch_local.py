@@ -9,7 +9,7 @@ from spdnet_datasets.core import dataset_path
 from spdnet_datasets.core.fetch import sha256sum, verify_local
 from tests.unit.test_fetch_registry import MODULES
 
-# Copies without MANIFEST_NAS.tsv on BERTHA (2026-11-15): verify_local cannot check them.
+# Copies without MANIFEST_NAS.tsv in the reference copy (2026-11-15): verify_local cannot check them.
 NO_MANIFEST = {"HYPERSPECTRAL/UAV-HSI-Crop", "SAR/PAZ_S1_proc_v2", "SAR/AIR-PolSAR-Seg"}
 
 

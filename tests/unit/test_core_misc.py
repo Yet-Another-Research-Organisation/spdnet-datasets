@@ -28,7 +28,7 @@ from spdnet_datasets.core import (
 def test_config_defaults_and_env(monkeypatch, tmp_path):
     monkeypatch.delenv("SPDNET_DATA_ROOT", raising=False)
     monkeypatch.delenv("SPDNET_CACHE_DIR", raising=False)
-    assert get_data_root() == Path("/DATA/DATASET")
+    assert get_data_root() == Path("~/spdnet_data").expanduser()
     assert get_cache_dir() == Path("~/.cache/spdnet_datasets").expanduser()
     monkeypatch.setenv("SPDNET_DATA_ROOT", str(tmp_path / "root"))
     monkeypatch.setenv("SPDNET_CACHE_DIR", str(tmp_path / "cache"))

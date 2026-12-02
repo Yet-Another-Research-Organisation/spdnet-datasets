@@ -15,7 +15,7 @@ bunch.covariances.shape, bunch.labels, bunch.groups, bunch.splits
 
 | Variable | Default | Content |
 |---|---|---|
-| `SPDNET_DATA_ROOT` | `/DATA/DATASET` | read-only copies of the datasets, `<DOMAIN>/<Name>/` |
+| `SPDNET_DATA_ROOT` | `~/spdnet_data` | read-only copies of the datasets, `<DOMAIN>/<Name>/` |
 | `SPDNET_CACHE_DIR` | `~/.cache/spdnet_datasets` | downloads and preprocessing cache |
 
 `data_dir=` overrides the dataset directory; `cache_dir=` overrides the cache.

@@ -1,6 +1,6 @@
 """Write the covariance-series pages (``doc/series/<page>.md``) and the short "Covariance
 series" pointer of each dataset page (``doc/datasets/<page>.md``) from the registry and the
-real-data statistics of ``stats.jsonl`` (measured on BERTHA with ``measure_series.py``).
+real-data statistics of ``stats.jsonl`` (measured with ``measure_series.py``).
 
 A series page that starts with ``<!-- covariance-series page: written by hand`` is left as is
 (DeepHS-Fruit, HyperPistachio); its dataset page still gets the pointer. The measured table
@@ -471,7 +471,7 @@ def page_text(name, modes):
     months = sorted({d["_month"] for d in STATS if d["dataset"] == name and d["mode"] in modes},
                     key=lambda m: m.startswith("December"))
     when = " and ".join(months) if months else DATE
-    stats_text = (f"""Measured on the real data (BERTHA, {when}, default parameters of each mode,
+    stats_text = (f"""Measured on the real data ({when}, default parameters of each mode,
 `describe()`): number of samples, tokens per series, observations per token among the
 unmasked tokens, fraction of SPD (unmasked) tokens and condition number κ of the unmasked
 tokens. Samples: the series exposed (samples whose tokens are all masked are left out and
