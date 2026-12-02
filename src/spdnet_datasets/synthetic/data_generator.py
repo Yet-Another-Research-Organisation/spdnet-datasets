@@ -43,12 +43,12 @@ def shuffle_data(
     return data[perm], labels[perm]
 
 
-def _deprecated(name: str, replacement: str) -> None:
+def _deprecated(name: str, replacement: str, note: str = "", stacklevel: int = 3) -> None:
     warnings.warn(
         f"{name} is deprecated; use generate_series(SeriesConfig(n_steps=1, {replacement}, ...)) "
-        "of spdnet_datasets.synthetic (same distribution, different random draws)",
+        f"of spdnet_datasets.synthetic{note} (same distribution, different random draws)",
         DeprecationWarning,
-        stacklevel=3,
+        stacklevel=stacklevel,
     )
 
 
@@ -73,8 +73,9 @@ class _SpectralGenerator:
         matrix_size: int = 16,
         n_classes: int = 3,
         seed: int | None = None,
+        _stacklevel: int = 3,
     ):
-        _deprecated(self._name, self._replacement)
+        _deprecated(self._name, self._replacement, stacklevel=_stacklevel)
         self.matrix_size = matrix_size
         self.n_classes = n_classes
         self.rng = np.random.default_rng(seed)
@@ -167,7 +168,7 @@ class ScaleMatrixGeneratorBlock(_SpectralGenerator):
         n_classes: int = 3,
         seed: int | None = None,
     ):
-        super().__init__(matrix_size, n_classes, seed)
+        super().__init__(matrix_size, n_classes, seed, _stacklevel=4)
         self.block_size = matrix_size // 2
         generator = torch.Generator().manual_seed(_draw_seed(self.rng))
         z = torch.randn(matrix_size, matrix_size, dtype=torch.float64, generator=generator)
@@ -203,7 +204,10 @@ class WishartGenerator:
         n_classes: int = 3,
         seed: int = 42,
     ):
-        _deprecated("WishartGenerator", 'class_centres="perturbed"')
+        _deprecated("WishartGenerator", 'class_centres="perturbed"',
+                    note=", whose samples have mean S: multiply them by df (Wishart) or divide them "
+                         "by df - p - 1 (inverse Wishart) to get the former scale, or use "
+                         'sample_wishart(..., parametrisation="scale")')
         self.matrix_size = matrix_size
         self.n_classes = n_classes
         self.seed = seed

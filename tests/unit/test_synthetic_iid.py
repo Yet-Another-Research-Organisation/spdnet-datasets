@@ -77,11 +77,18 @@ def _assert_mean(samples, expected, n_se=5.0):
 
 
 def test_wrappers_warn_and_helpers_do_not():
+    import warnings
+
     for cls in (data_generator.ScaleMatrixGeneratorDiagonal, data_generator.ScaleMatrixGeneratorBlock,
                 data_generator.WishartGenerator):
-        with pytest.deprecated_call(match="generate_series"):
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter("always")
             cls(4, 2, seed=0)
-    import warnings
+        assert len(caught) == 1 and caught[0].category is DeprecationWarning
+        assert "generate_series" in str(caught[0].message)
+        assert caught[0].filename == __file__  # points at the caller
+    with pytest.deprecated_call(match="multiply them by df"):
+        data_generator.WishartGenerator(4, 2)
 
     with warnings.catch_warnings():
         warnings.simplefilter("error")
