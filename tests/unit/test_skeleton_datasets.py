@@ -142,6 +142,9 @@ def test_ntu_fetch_exclusions_and_features(ntu_dir, tmp_path):
     reasons = b.excluded.reason.tolist()
     assert reasons.count("no body") == 3 and sum(r.startswith("n < 2p") for r in reasons) == 3
     assert (b.meta["n_obs"] >= 30).all()
+    longer = fetch_ntu120(ntu_dir, cache_dir=tmp_path / "c", min_frames=44)
+    assert (longer.meta["n_obs"] >= 44).all()
+    assert "n < 44 (25 frames with a body)" in longer.excluded.reason.tolist()
     with pytest.raises(ValueError, match="features"):
         fetch_ntu120(ntu_dir, cache_dir=tmp_path / "c", features="bones")
 

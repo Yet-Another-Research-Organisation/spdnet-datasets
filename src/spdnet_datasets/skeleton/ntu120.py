@@ -203,8 +203,9 @@ def _process(source, out_dir, *, root, limit, features, min_frames=None):
     for rec in index.to_dict("records"):
         X = skeleton_features(_load(Path(root, rec.pop("path"))), features)
         reason = ("no body" if X is None or len(X) == 0 else
-                  f"n < 2p ({len(X)} frames with a body, 2p = {2 * p})" if len(X) < least
-                  else None)
+                  None if len(X) >= least else
+                  f"n < 2p ({len(X)} frames with a body, 2p = {2 * p})" if min_frames is None
+                  else f"n < {least} ({len(X)} frames with a body)")
         if reason:
             excluded.append({"id": rec["id"], "label": rec["label"], "reason": reason})
             continue

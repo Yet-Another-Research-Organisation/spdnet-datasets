@@ -140,7 +140,7 @@ masked dates without data included):
 | {doc}`hyperleaf <hyperleaf>` | `spectral_w48` | 1 590 | 10 / 10 | 48 | 2 748 | 57.2 | 100.0 % | 2.6e+05 |
 | {doc}`hyperleaf <hyperleaf>` | `spectral_w64` | 1 590 | 9 / 9 | 64 | 2 748 | 42.9 | 100.0 % | 4.4e+05 |
 | {doc}`hyperleaf <hyperleaf>` | `spectral_w96` | 1 590 | 7 / 7 | 96 | 2 748 | 28.6 | 100.0 % | 1.1e+06 |
-| {doc}`ntu120 <ntu120>` | `axis` | 8 667 | 12 / 12 | 16 | 43 | 2.7 | 83.5 % | 1.5e+02 |
+| {doc}`ntu120 <ntu120>` | `axis` | 8 667 | 12 / 12 | 16 | 43 | 2.7 | 100.0 % | 1.5e+02 |
 | {doc}`ntu120 <ntu120>` | `window_p45` | 2 999 | 8 / 8 | 45 | 19 | 0.4 | 100.0 % | 3.0e+02 |
 | {doc}`ntu120 <ntu120>` | `part` | 2 998 | 30 / 30 | 12 | 25 | 2.1 | 100.0 % | 9.5e+01 |
 | {doc}`pastis_r <pastis_r>` | `s2_dates` | 5 400 | 24 / 24 | 10 | 163 | 16.3 | 100.0 % | 3.2e+02 |
