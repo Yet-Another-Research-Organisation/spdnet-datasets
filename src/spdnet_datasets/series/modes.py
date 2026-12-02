@@ -463,7 +463,7 @@ def _skeleton_modes(shape):
         "axis": SeriesMode(
             "axis", _axis_covariance, ("T", "J", "C"),
             {"width": 1 / 3, "n_windows": 4},
-            "4 windows of a third of the sequence, evenly spread (about 34 % overlap) x 3 "
+            "4 windows of a third of the sequence, evenly spread (about 33 % overlap) x 3 "
             "body axes (lateral, vertical, sagittal): covariance between 16 joints in the body "
             "frame, window-major", shape, family="temporal", estimator="ledoit_wolf",
             prepare=_body_frame_16, standardize="element"),
@@ -485,12 +485,14 @@ def _skeleton_modes(shape):
 
 
 # Sequences of real/series_ntu.py: actions A001-A010, at most 300 per class (median 76
-# frames); the axis mode keeps the 11 long actions (median 123 frames), as ntu_axis_series.
+# frames); the axis mode keeps the 11 long actions and, as ntu_axis_series, the sequences of at
+# least 96 frames (median 130 frames): a window of a third of 96 frames holds 32 = 2p frames.
 _NTU_SELECTION = {"classes": [f"A{a:03d}" for a in range(1, 11)], "max_samples_per_class": 300}
-_NTU_LONG = {"classes": [f"A{a:03d}" for a in NTU_LONG_ACTIONS], "max_samples_per_class": None}
+_NTU_LONG = {"classes": [f"A{a:03d}" for a in NTU_LONG_ACTIONS], "max_samples_per_class": None,
+             "min_frames": 96}
 SERIES_MODES["ntu120"] = {
     name: replace(mode, loader_defaults=_NTU_LONG if name == "axis" else _NTU_SELECTION,
-                  example_shape=(123, 25, 3) if name == "axis" else mode.example_shape)
+                  example_shape=(130, 25, 3) if name == "axis" else mode.example_shape)
     for name, mode in _skeleton_modes((76, 25, 3)).items()}
 
 # ---------------------------------------------------------------------------

@@ -123,13 +123,16 @@ fewer than `2p` leaf pixels is masked. The `spatial` mode keeps the 204 bands (`
 camera coordinates of body 0). Built by name, the loader keeps the sequences of the former
 `real/series_ntu.py`: actions A001-A010, at most 300 per class (drawn by the loader, so not
 the exact same draw), cross-subject split; the `axis` mode (default) keeps the 11 long actions
-(`NTU_LONG_ACTIONS`, median 123 frames), as `ntu_axis_series`. The coordinates of `axis` and
+(`NTU_LONG_ACTIONS`) and, as `ntu_axis_series`, only their sequences of at least 96 frames
+with a body (`min_frames=96`, median 130 frames), so that a window of a third of the sequence
+holds at least 2p = 32 frames: the loader excludes the 1 707 shorter sequences of these actions
+and lists them in `excluded`. The coordinates of `axis` and
 `part` are standardised with the training sequences, per joint and coordinate. The windows
-are evenly spread over the sequence, so their overlap depends on its length: about 34 % for
+are evenly spread over the sequence, so their overlap depends on its length: about 33 % for
 the 4 windows of a third of `axis`, 60 % for the 6 windows of `part`, 58 % for the 8
 windows of a quarter of `window_p45`. The windows of `part` last at least 2p = 24 frames
 (with windows of a third of the sequence only, 39 % of its tokens were masked; `min_window=4`
-gives the former windows back). Built by name, the loader also stores the
+gives the former windows back). For `part` and `window_p45`, the loader also stores the
 sequences with fewer than 2p frames with a body (`min_frames=1`) and the series keep them
 through `series_samples()` (the draw of 300 sequences per class is made on the longer list).
 `window_p45` is the large-p series of 15 joints (`p = 45`, `n_t` about `T / 4`, below 2p):

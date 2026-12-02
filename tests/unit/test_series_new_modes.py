@@ -338,6 +338,19 @@ def test_ntu_part_windows_last_at_least_2p_frames():
     assert all(len(o) == 13 for o in obs)  # the former windows: masked tokens (13 < 24)
 
 
+def test_ntu_axis_min_frames_gives_2p_frames_per_window():
+    """As ntu_axis_series: the loader keeps sequences of at least 96 frames, so a window of a
+    third of the sequence holds at least 2p = 32 frames of the 16 joints."""
+    axis = SERIES_MODES["ntu120"]["axis"]
+    least = axis.loader_defaults["min_frames"]
+    rng = np.random.default_rng(0)
+    obs, _ = axis.tokenize(axis.prepare(rng.standard_normal((least, 25, 3))), **axis.defaults)
+    assert len(obs) == 12 and all(o.shape[1] == 16 and len(o) >= 32 for o in obs)
+    obs, _ = axis.tokenize(axis.prepare(rng.standard_normal((least - 1, 25, 3))),
+                           **axis.defaults)
+    assert min(len(o) for o in obs) < 32  # the bound is the smallest one
+
+
 def test_hyperleaf_band_windows_cover_every_band():
     mode = SERIES_MODES["hyperleaf"]["spatio_spectral"]
     _, pos = mode.tokenize(np.zeros(mode.example_shape, np.float32), **mode.defaults)
