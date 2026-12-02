@@ -26,7 +26,9 @@ from dataclasses import dataclass, field
 from typing import ClassVar
 
 import torch
-from yetanotherspdnet.functions.spd_geometries.affine_invariant import affine_invariant_mean
+from yetanotherspdnet.functions.spd_geometries.affine_invariant import (
+    affine_invariant_mean,
+)
 from yetanotherspdnet.functions.spd_linalg import (
     expm_symmetric,
     logm_SPD,
@@ -64,13 +66,13 @@ class SimulationResult:
     """Always None for i.i.d. matrices (kept for a common interface with :class:`SeriesData`)."""
 
 
-def _counts(n_per_class: int | list[int], n_classes: int) -> list[int]:
-    """Samples per class: one value for all classes, or one value per class."""
-    if isinstance(n_per_class, list | tuple):
-        if len(n_per_class) != n_classes:
-            raise ValueError(f"n_per_class: one value per class ({n_classes}), got {len(n_per_class)}")
-        return list(n_per_class)
-    return [n_per_class] * n_classes
+def _per_class(value, n_classes: int, name: str) -> list:
+    """Option ``name`` (``n_per_class``, ``df``) as one value per class."""
+    if isinstance(value, list | tuple):
+        if len(value) != n_classes:
+            raise ValueError(f"{name}: one value per class ({n_classes}), got {len(value)}")
+        return list(value)
+    return [value] * n_classes
 
 
 def _labels(counts: list[int]) -> torch.Tensor:
@@ -90,9 +92,11 @@ class CovarianceSimulator(ABC):
 
     Examples
     --------
-    >>> simulator = WishartSimulator(n_features=8, n_classes=2, df=40)  # doctest: +SKIP
-    >>> result = simulator.sample(seed=1)                               # doctest: +SKIP
-    >>> result.data.shape, result.labels.shape                          # doctest: +SKIP
+    ::
+
+        simulator = WishartSimulator(n_features=8, n_classes=2, n_per_class=50, df=40)
+        result = simulator.sample(seed=1)  # result.data (100, 8, 8), result.labels (100,)
+        simulator.validate(result)
     """
 
     config_class: ClassVar[type]
@@ -102,6 +106,7 @@ class CovarianceSimulator(ABC):
         self.config = dataclasses.replace(config, **params)
         self.check()
 
+    @abstractmethod
     def check(self) -> None:
         """Raise ``ValueError`` for an invalid configuration (called by the constructor)."""
 
@@ -207,21 +212,13 @@ class WishartSimulator(CovarianceSimulator):
         for name, allowed in choices.items():
             if getattr(config, name) not in allowed:
                 raise ValueError(f"{name} must be one of {allowed}, got {getattr(config, name)!r}")
-        _counts(config.n_per_class, config.n_classes)
-        self._df_per_class()
+        _per_class(config.n_per_class, config.n_classes, "n_per_class")
+        _per_class(config.df, config.n_classes, "df")
         blocks = config.isospectral_blocks
         if blocks is not None and (config.distribution != "isospectral" or sum(blocks) != config.n_features
                                    or min(blocks) < 1):
             raise ValueError("isospectral_blocks: positive block sizes summing to p, with "
                              "distribution='isospectral'")
-
-    def _df_per_class(self) -> list[int]:
-        df = self.config.df
-        if isinstance(df, list | tuple):
-            if len(df) != self.config.n_classes:
-                raise ValueError(f"df: one value per class ({self.config.n_classes}), got {len(df)}")
-            return list(df)
-        return [df] * self.config.n_classes
 
     def centres(self, seed: int | None = None) -> torch.Tensor:
         """Class centres (n_classes, p, p) float64; ``seed`` only matters for "perturbed"."""
@@ -233,8 +230,8 @@ class WishartSimulator(CovarianceSimulator):
 
     def _sample(self, config: WishartConfig) -> SimulationResult:
         p = config.n_features
-        counts = _counts(config.n_per_class, config.n_classes)
-        dfs = self._df_per_class()
+        counts = _per_class(config.n_per_class, config.n_classes, "n_per_class")
+        dfs = _per_class(config.df, config.n_classes, "df")
         generator = torch.Generator().manual_seed(config.seed)
         centres = self.centres(config.seed)
         data = []
@@ -411,7 +408,7 @@ class AnisotropicSimulator(CovarianceSimulator):
             raise ValueError(f"n_loud + n_classes = {config.n_loud + config.n_classes} > d = p(p+1)/2 = {d}")
         if config.geometry not in ("ai", "logeuc"):
             raise ValueError(f"geometry must be 'ai' or 'logeuc', got {config.geometry!r}")
-        _counts(config.n_per_class, config.n_classes)
+        _per_class(config.n_per_class, config.n_classes, "n_per_class")
 
     def _sample(self, config: AnisotropicConfig) -> SimulationResult:
         p = config.n_features
@@ -423,7 +420,7 @@ class AnisotropicSimulator(CovarianceSimulator):
             rotation = q * torch.sign(r.diagonal())
         else:
             rotation = torch.eye(d, dtype=torch.float64)
-        labels = _labels(_counts(config.n_per_class, config.n_classes))
+        labels = _labels(_per_class(config.n_per_class, config.n_classes, "n_per_class"))
         noise = torch.randn(len(labels), d, dtype=torch.float64, generator=generator)
         data = anisotropic_from_draws(config, noise, labels, rotation, centre)
         return SimulationResult(data, labels, info={"centre": centre, "rotation": rotation})
