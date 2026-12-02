@@ -64,8 +64,7 @@ Direct, no account. Without a local copy, `fetch_chikusei()` downloads
 the CRC-32 of its members are checked. The v2 windows are then built from the
 scene by `prepare_v2(source, out)`: windows centred on the labelled pixels of a
 4-pixel grid, label of the central pixel, split given by the fixed block
-assignment described under Splits below. The result does not depend on the
-machine. Licence: Creative Commons (CC BY 3.0 on the
+assignment described under Splits below. Licence: Creative Commons (CC BY 3.0 on the
 mirrors), with the acknowledgement and citation above.
 
 ```python
@@ -124,9 +123,9 @@ smallest:
    geometric mean of their eigenvalues is 1. Means and raw windows are
    multiplied by √s.
 
-The windows are not re-extracted from the source scene. The block assignment
-of the split exists only in `prepared_v2`, and a re-extraction gives the same
-windows.
+The covariances are computed on the windows of `prepared_v2`, which
+`prepare_v2` builds from the scene in `source/` with the fixed block assignment
+`BLOCK_SPLIT` of the split.
 
 ```{dataset-figure} chikusei/cov_samples
 ```

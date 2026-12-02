@@ -8,7 +8,7 @@
 * - Task(s)
   - fine classification (4 walking patterns)
 * - Covariance
-  - 64×64 joint two-view covariance ("C2"), n = 256 frames (n / 2p = 2)
+  - 64×64 joint two-view covariance, n = 256 frames (n / 2p = 2)
 * - Outputs
   - cov · mean · raw (256 × 64)
 * - Samples
@@ -85,8 +85,8 @@ The histogram shows `fold0`.
 
 ## Covariance construction
 
-"C2" is the name used here for the joint x–y covariance (C1 being the 32×32
-single-view one). The paper itself defines no covariance protocol.
+The paper defines no covariance protocol; the loader uses the joint x–y
+covariance of the two views.
 
 1. Per view, log amplitude `log(max(a, 1e-12))`.
 2. The 128 Doppler bins are averaged by blocks of 4, giving 32 bins per view.

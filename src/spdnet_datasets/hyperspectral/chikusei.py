@@ -33,8 +33,7 @@ bytes) from the Space Application Laboratory of the University of Tokyo
 ``<cache_dir>/Chikusei/downloads/``. No checksum is published: the size of the zip
 is checked and the CRC-32 of every member while it is extracted. The v2 windows
 are then rebuilt from the scene (:func:`prepare_v2`, about 1.5 GB of memory) with
-the fixed block assignment of the split (:data:`BLOCK_SPLIT`), so the windows,
-labels and splits do not depend on the machine. Licence:
+the fixed block assignment of the split (:data:`BLOCK_SPLIT`). Licence:
 Creative Commons (CC BY 3.0 on the mirrors); acknowledge the Space Application
 Laboratory and cite the report SAL-2016-05-27. Already downloaded::
 

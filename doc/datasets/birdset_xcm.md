@@ -108,7 +108,7 @@ estimator (`"scm"`, the sample covariance matrix, by default).
   the recording when the event is near its end; recordings shorter than 15 s
   are used whole, without padding.
 - `crop_s=None`: the whole recording.
-- `crop_s=5.0`: a 5 s excerpt, the length of the BirdSet benchmark excerpts.
+- `crop_s=5.0`: a 5 s excerpt.
 
 Why 15 s: the recordings last 0.6 s to 53 min, so whole recordings give frame
 counts that span three orders of magnitude and heavy caches. Measured on the
@@ -170,7 +170,7 @@ from spdnet_datasets.audio.birdset_xcm import BirdSetXCMDataset
 train = BirdSetXCMDataset(subset="train", fold=1, balance="weights")
 test = BirdSetXCMDataset(subset="test", fold=1)
 whole = BirdSetXCMDataset(subset=None, crop_s=None)  # whole recordings (heavy cache)
-short = BirdSetXCMDataset(subset=None, crop_s=5.0)   # 5 s excerpts, as in the BirdSet benchmark
+short = BirdSetXCMDataset(subset=None, crop_s=5.0)   # 5 s excerpts
 ```
 
 ## Migration notes

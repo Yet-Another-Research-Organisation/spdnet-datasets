@@ -111,9 +111,8 @@ mosaic**:
    polarisations.
 3. It reads every patch back from the rebuilt mosaic to check the result.
 
-The result has 1 333 overlapping pairs: 1 241 pairs found by a first probe
-of the patch grid plus 92 more exact overlaps of at least 5 250 pixels. These pairs form 11
-connected components instead of 15, with no label conflict. Note that file
+The result has 1 333 overlapping pairs. These pairs form 11
+connected components, with no label conflict. Note that file
 names `1` to `150` exist in both `train_set` and `test_set` for **different**
 images.
 
