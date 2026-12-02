@@ -44,16 +44,66 @@ from dataclasses import dataclass, field
 
 import torch
 from yetanotherspdnet.functions.spd_geometries.affine_invariant import (
-    affine_invariant_distance,
     affine_invariant_exp,
-    affine_invariant_exp_coordinates,
     affine_invariant_parallel_transport,
 )
-from yetanotherspdnet.functions.spd_linalg import (
-    sqrtm_SPD,
-    sym_coordinates_to_matrix,
-)
+from yetanotherspdnet.functions.spd_linalg import sqrtm_SPD
 from yetanotherspdnet.random.spd import random_SPD
+
+
+def _eig_function(data, function):
+    """``V f(Λ) Vᵀ`` of a batch of symmetric matrices."""
+    eigvals, eigvecs = torch.linalg.eigh((data + data.transpose(-1, -2)) / 2)
+    return (eigvecs * function(eigvals)[..., None, :]) @ eigvecs.transpose(-1, -2)
+
+
+def sym_coordinates_to_matrix(data_coordinates, n_features):
+    """Symmetric matrices from their orthonormal coordinates (lower triangle in
+    ``torch.tril_indices`` order, off-diagonal entries scaled by sqrt(2), so that the
+    Euclidean inner product of coordinates is the Frobenius one)."""
+    device, dtype = data_coordinates.device, data_coordinates.dtype
+    rows, cols = torch.tril_indices(n_features, n_features, device=device)
+    scale = torch.ones(len(rows), device=device, dtype=dtype)
+    scale[rows != cols] = math.sqrt(2.0)
+    values = data_coordinates / scale
+    data = torch.zeros(*data_coordinates.shape[:-1], n_features, n_features, device=device,
+                       dtype=dtype)
+    data[..., rows, cols] = values
+    data[..., cols, rows] = values
+    return data
+
+
+def sym_matrix_to_coordinates(data):
+    """Orthonormal coordinates of symmetric matrices (inverse of
+    :func:`sym_coordinates_to_matrix`)."""
+    n_features = data.shape[-1]
+    rows, cols = torch.tril_indices(n_features, n_features, device=data.device)
+    scale = torch.ones(len(rows), device=data.device, dtype=data.dtype)
+    scale[rows != cols] = math.sqrt(2.0)
+    return ((data + data.transpose(-1, -2)) / 2)[..., rows, cols] * scale
+
+
+def affine_invariant_log_coordinates(data, reference_point):
+    """Coordinates of the affine-invariant logarithm of ``data`` at ``reference_point``:
+    ``φ(log(G^{-1/2} P G^{-1/2}))`` (inverse of :func:`affine_invariant_exp_coordinates`)."""
+    inv_root = _eig_function(reference_point, torch.rsqrt)
+    return sym_matrix_to_coordinates(_eig_function(inv_root @ data @ inv_root, torch.log))
+
+
+def affine_invariant_exp_coordinates(data_coordinates, reference_point):
+    """Affine-invariant exponential from coordinates: ``G^{1/2} exp(φ⁻¹(v)) G^{1/2}``."""
+    tangent = sym_coordinates_to_matrix(data_coordinates, reference_point.shape[-1])
+    root = _eig_function(reference_point, torch.sqrt)
+    return root @ _eig_function(tangent, torch.exp) @ root
+
+
+def affine_invariant_distance(point1, point2):
+    """Affine-invariant distance ``‖log(P₁^{-1/2} P₂ P₁^{-1/2})‖_F`` (leading dimensions
+    broadcast)."""
+    inv_root = _eig_function(point1, torch.rsqrt)
+    whitened = inv_root @ point2 @ inv_root
+    eigvals = torch.linalg.eigvalsh((whitened + whitened.transpose(-1, -2)) / 2)
+    return torch.sqrt(torch.sum(torch.log(eigvals) ** 2, dim=-1))
 
 
 @dataclass
