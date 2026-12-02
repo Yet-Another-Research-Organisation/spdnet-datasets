@@ -11,7 +11,7 @@ ROOT = get_data_root() / "SAR" / "PAZ_S1_proc_v2"
 EXPECTED_SITES = {"ABL": 7, "ACC": 9, "FOR": 9, "HAG": 7, "ICA": 9, "LAC": 9, "PLA": 9, "ROC": 9}
 
 pytestmark = [pytest.mark.real_data,
-              pytest.mark.skipif(not (ROOT / "CPAZMaL.hdf5").exists(), reason="CPAZMaL not available")]
+              pytest.mark.skipif(not (ROOT / "CPAZMaL.hdf5").exists(), reason="CPAZMaL not available (set SPDNET_DATA_ROOT)")]
 
 
 @pytest.mark.parametrize("orbit, missing", [("DSC", {"PLA005", "PLA006"}), ("ASC", {"PLA006"})])

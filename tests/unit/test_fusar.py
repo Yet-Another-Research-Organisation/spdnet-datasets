@@ -97,7 +97,7 @@ FUSAR_ROOT = get_data_root() / "SAR" / "FUSAR_Ship1.0"
 
 
 @pytest.mark.real_data
-@pytest.mark.skipif(not FUSAR_ROOT.exists(), reason="FUSAR-Ship data not available")
+@pytest.mark.skipif(not FUSAR_ROOT.exists(), reason="FUSAR-Ship data not available (set SPDNET_DATA_ROOT)")
 def test_real_data_classes():
     ds = FUSARShipDataset(
         data_dir=str(FUSAR_ROOT),

@@ -10,7 +10,7 @@ from spdnet_datasets.real.series_treesat import MIN_PIXELS, treesat_series
 
 ROOT = str(dataset_path("SITS", "TreeSatAI-TS"))
 pytestmark = [pytest.mark.real_data,
-              pytest.mark.skipif(not Path(ROOT).is_dir(), reason="TreeSatAI-TS not available")]
+              pytest.mark.skipif(not Path(ROOT).is_dir(), reason="TreeSatAI-TS not available (set SPDNET_DATA_ROOT)")]
 
 
 @pytest.fixture(scope="module")

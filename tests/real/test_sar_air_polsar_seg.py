@@ -11,7 +11,7 @@ from spdnet_datasets.sar.air_polsar_seg import AIRPolSARSegDataset
 
 ROOT = get_data_root() / "SAR" / "AIR-PolSAR-Seg"
 pytestmark = [pytest.mark.real_data, pytest.mark.slow,
-              pytest.mark.skipif(not ROOT.exists(), reason="AIR-PolSAR-Seg not available")]
+              pytest.mark.skipif(not ROOT.exists(), reason="AIR-PolSAR-Seg not available (set SPDNET_DATA_ROOT)")]
 # reference counts: 32 x 32 cells per class
 CELLS = {"housing": 23634, "industrial": 11598, "natural": 16125, "land use": 677, "water": 4116, "other": 1208}
 

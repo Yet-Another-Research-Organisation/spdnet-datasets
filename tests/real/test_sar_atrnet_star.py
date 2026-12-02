@@ -9,7 +9,7 @@ from spdnet_datasets.core.splits import assert_no_duplicates
 from spdnet_datasets.sar.atrnet_star import ATRNetSTARDataset, protocol_overlap
 
 ROOT = get_data_root() / "SAR" / "ATRNet-STAR"
-pytestmark = [pytest.mark.real_data, pytest.mark.skipif(not ROOT.exists(), reason="ATRNet-STAR not available")]
+pytestmark = [pytest.mark.real_data, pytest.mark.skipif(not ROOT.exists(), reason="ATRNet-STAR not available (set SPDNET_DATA_ROOT)")]
 
 # reference counts (Slant_Range)
 SLANT = {"SOC_40classes": (17003, 7243), "EOC_band": (6918, 6935), "EOC_depression": (5557, 18689),

@@ -116,6 +116,10 @@ export SPDNET_DATA_ROOT=/path/to/datasets         # shared copy (if any)
 export SPDNET_CACHE_DIR=/scratch/$USER/spdnet    # a large, fast disk
 ```
 
+When `SPDNET_DATA_ROOT` is not set, the default `~/spdnet_data` is used and a
+`UserWarning` (once per process) says so; set the variable or pass `data_dir=`
+to silence it.
+
 Every `fetch_<name>()` and every dataset class also accepts `data_dir=` and
 `cache_dir=`. The staged cache and the checksums are described in
 {doc}`/guide/fetch`.

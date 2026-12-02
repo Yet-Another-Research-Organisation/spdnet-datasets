@@ -6,7 +6,7 @@ from spdnet_datasets.core.config import get_data_root
 from spdnet_datasets.sar.mstar import MSTARDataset
 
 ROOT = get_data_root() / "SAR" / "MSTAR_SOC"
-pytestmark = [pytest.mark.real_data, pytest.mark.skipif(not ROOT.exists(), reason="MSTAR not available")]
+pytestmark = [pytest.mark.real_data, pytest.mark.skipif(not ROOT.exists(), reason="MSTAR not available (set SPDNET_DATA_ROOT)")]
 TRAIN = {"2S1": 299, "BMP2": 233, "BRDM2": 298, "BTR60": 256, "BTR70": 233, "D7": 299, "T62": 299,
          "T72": 232, "ZIL131": 299, "ZSU234": 299}
 TEST = {"2S1": 274, "BMP2": 195, "BRDM2": 274, "BTR60": 195, "BTR70": 196, "D7": 274, "T62": 273,

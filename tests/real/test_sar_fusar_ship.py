@@ -6,7 +6,7 @@ from spdnet_datasets.core.config import get_data_root
 from spdnet_datasets.sar.fusar_ship import FUSARShipDataset
 
 ROOT = get_data_root() / "SAR" / "FUSAR_Ship1.0"
-pytestmark = [pytest.mark.real_data, pytest.mark.skipif(not ROOT.exists(), reason="FUSAR-Ship not available")]
+pytestmark = [pytest.mark.real_data, pytest.mark.skipif(not ROOT.exists(), reason="FUSAR-Ship not available (set SPDNET_DATA_ROOT)")]
 
 
 def test_counts_groups_and_folds():

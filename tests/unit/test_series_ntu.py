@@ -15,7 +15,7 @@ from spdnet_datasets.real.series_ntu import (
 
 ROOT = str(dataset_path("SKELETON", "NTU_RGBD_120") / "npy_skeletons_by_class")
 pytestmark = [pytest.mark.real_data,
-              pytest.mark.skipif(not os.path.isdir(ROOT), reason="NTU RGB+D 120 not available")]
+              pytest.mark.skipif(not os.path.isdir(ROOT), reason="NTU RGB+D 120 not available (set SPDNET_DATA_ROOT)")]
 
 
 @pytest.fixture(scope="module")
