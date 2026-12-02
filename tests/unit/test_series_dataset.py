@@ -174,6 +174,7 @@ def test_all_masked_samples_are_left_out_and_counted(fake):
         kept = [i for i in loader.splits["recommended"][part] if i not in (2, 9)]
         np.testing.assert_array_equal(s.labels[sp[part]], loader.labels[kept])
     assert all(s[i][0][1].any() for i in range(len(s)))
+    np.testing.assert_array_equal(s.loader_index, np.delete(np.arange(N), [2, 9]))
     d = s.describe()
     assert d["n_empty"] == 2 and d["n_empty_parts"] == {"train": 1, "val": 0, "test": 1}
     assert d["n_unassigned"] == 0 and d["split"] == "recommended"

@@ -477,6 +477,12 @@ class CovarianceSeries(Dataset):
         return out, int(y)
 
     @property
+    def loader_index(self):
+        """Loader row of each exposed sample (``series[i]`` is loader sample
+        ``loader_index[i]``; they differ when all-masked samples are left out)."""
+        return self._index
+
+    @property
     def num_classes(self):
         return len(self.classes)
 
