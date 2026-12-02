@@ -47,15 +47,16 @@ Share of a window shared with the next one, per cut axis:
 
 ## Measured statistics
 
-Measured on the real data (BERTHA, November 2026, default parameters of each mode,
+Measured on the real data (BERTHA, December 2026, default parameters of each mode,
 `describe()`): number of samples, tokens per series, observations per token among the
 unmasked tokens, fraction of SPD (unmasked) tokens and condition number κ of the unmasked
-tokens.
+tokens. Samples: the series exposed (samples whose tokens are all masked are left out and
+counted; samples in no part of the recommended split, such as a guard band, are counted).
 
 | Mode | Samples | S (max / median) | p | n_t (median, min) | n_t / p | SPD tokens | κ (5 / 50 / 95 %) |
 |---|---|---|---|---|---|---|---|
-| `temporal` | 2 000 (loader 1 996) | 9 / 9 | 20 | 86 (45) | 4.3 | 97.41 % | 1.5e+02 / 4.2e+03 / 6.8e+06 |
-| `spectro_temporal` | 2 000 (loader 1 905) | 16 / 16 | 16 | 170 (32) | 10.6 | 83.83 % | 2.2e+01 / 7.1e+02 / 2.0e+04 |
+| `temporal` | 1 979 (loader 1 996), 21 all-masked left out | 9 / 9 | 20 | 86 (45) | 4.3 | 97.41 % | 1.5e+02 / 4.2e+03 / 6.8e+06 |
+| `spectro_temporal` | 1 962 (loader 1 905), 38 all-masked left out | 16 / 16 | 16 | 170 (32) | 10.6 | 83.83 % | 2.2e+01 / 7.1e+02 / 2.0e+04 |
 
 ## Restrictions
 

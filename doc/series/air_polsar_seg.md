@@ -75,13 +75,14 @@ Share of a window shared with the next one, per cut axis:
 Measured on the real data (BERTHA, December 2026, default parameters of each mode,
 `describe()`): number of samples, tokens per series, observations per token among the
 unmasked tokens, fraction of SPD (unmasked) tokens and condition number κ of the unmasked
-tokens.
+tokens. Samples: the series exposed (samples whose tokens are all masked are left out and
+counted; samples in no part of the recommended split, such as a guard band, are counted).
 
 | Mode | Samples | S (max / median) | p | n_t (median, min) | n_t / p | SPD tokens | κ (5 / 50 / 95 %) |
 |---|---|---|---|---|---|---|---|
-| `descriptors_p16` | 2 376 | 16 / 16 | 16 | 49 (49) | 3.1 | 100.00 % | 2.5e+01 / 5.9e+01 / 1.6e+02 |
+| `descriptors_p16` | 2 376, 162 in no part of the split | 16 / 16 | 16 | 49 (49) | 3.1 | 100.00 % | 2.5e+01 / 5.9e+01 / 1.6e+02 |
 | `descriptors_p16` (option (b): 3 x 3 tokens of 64 px, step 32) | 2 376 | 9 / 9 | 16 | 225 (225) | 14.1 | 100.00 % | 1.0e+02 / 2.1e+02 / 4.7e+02 |
-| `descriptors_p48` | 359 | 4 / 4 | 48 | 225 (225) | 4.7 | 100.00 % | 1.7e+02 / 3.8e+02 / 1.1e+03 |
+| `descriptors_p48` | 359, 18 in no part of the split | 4 / 4 | 48 | 225 (225) | 4.7 | 100.00 % | 1.7e+02 / 3.8e+02 / 1.1e+03 |
 
 ## Restrictions
 
@@ -93,7 +94,10 @@ tokens.
 `descriptors_p16`: n/p = 3.1 only (49 imagettes for p = 16), below the
 n/p ≥ 4 of the other modes; the imagettes of a token overlap by half (step 4 for 8 px), so the
 observations are not independent. `descriptors_p48`: 359 cells only, "other" has 3 and "land
-use" none, and some splits have no "other" cell in a part; the 4 tokens make a short series.
+use" none: "other" has one cell in each part of the recommended split, and some other
+folds have no "other" cell in a part; the 4 tokens make a short series. The guard band of the
+split (training and validation cells touching a test cell are removed) leaves cells in no
+part: 162 for `descriptors_p16` and 18 for `descriptors_p48` (`describe()["n_unassigned"]`).
 Neither mode was evaluated in the transformer study (the GLCM bounds are fixed constants
 measured on the `recommended` training cells).
 

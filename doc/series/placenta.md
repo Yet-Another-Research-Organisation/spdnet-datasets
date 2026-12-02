@@ -49,16 +49,17 @@ Share of a window shared with the next one, per cut axis:
 
 ## Measured statistics
 
-Measured on the real data (BERTHA, November 2026 and December 2026, default parameters of each mode,
+Measured on the real data (BERTHA, December 2026, default parameters of each mode,
 `describe()`): number of samples, tokens per series, observations per token among the
 unmasked tokens, fraction of SPD (unmasked) tokens and condition number κ of the unmasked
-tokens.
+tokens. Samples: the series exposed (samples whose tokens are all masked are left out and
+counted; samples in no part of the recommended split, such as a guard band, are counted).
 
 | Mode | Samples | S (max / median) | p | n_t (median, min) | n_t / p | SPD tokens | κ (5 / 50 / 95 %) |
 |---|---|---|---|---|---|---|---|
-| `spectral` | 77 203 | 9 / 9 | 8 | 576 (561) | 72.0 | 99.82 % | 2.4e+00 / 1.2e+01 / 3.0e+02 |
-| `spatial` | 77 203 | 9 / 9 | 37 | 144 (144) | 3.9 | 99.10 % | 8.8e+01 / 1.8e+02 / 1.8e+03 |
-| `spatio_spectral` | 77 203 | 8 / 8 | 24 | 144 (144) | 6.0 | 99.49 % | 8.2e+00 / 7.4e+01 / 7.9e+02 |
+| `spectral` | 77 202, 1 all-masked left out | 9 / 9 | 8 | 576 (561) | 72.0 | 99.82 % | 2.4e+00 / 1.2e+01 / 3.0e+02 |
+| `spatial` | 76 760, 443 all-masked left out | 9 / 9 | 37 | 144 (144) | 3.9 | 99.10 % | 8.8e+01 / 1.8e+02 / 1.8e+03 |
+| `spatio_spectral` | 77 160, 43 all-masked left out | 8 / 8 | 24 | 144 (144) | 6.0 | 99.49 % | 8.2e+00 / 7.4e+01 / 7.9e+02 |
 
 ## Restrictions
 
@@ -67,8 +68,12 @@ None: every mode works with the loader's default settings (built by name, the lo
 ## Known limits
 
 `spatio_spectral` (p = 24): the two band windows overlap by 46 %; with the
-SCM about 0.5 % of the tokens are masked (measured below). Not evaluated in the transformer
-study.
+SCM about 0.5 % of the tokens are masked (measured below). Some windows are mostly background
+or saturated: every token of 1 (`spectral`), 443 (`spatial`) and 43 (`spatio_spectral`)
+windows is masked, and these windows are left out of the series (`describe()["n_empty"]`).
+A few kept tokens are ill-conditioned but below the `1e12` threshold of `check_spd`: κ above
+1e8 for 4 (`spectral`, largest 1.0e9), 15 (`spatial`, 1.6e10) and 5 (`spatio_spectral`,
+6.9e8) tokens. Not evaluated in the transformer study.
 
 ## Usage
 

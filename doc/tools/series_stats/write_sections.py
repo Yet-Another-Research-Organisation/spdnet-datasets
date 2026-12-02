@@ -288,7 +288,10 @@ class: the covariances do not carry this task ({REPORT}, section E.4, R2).""",
     "air_polsar_seg": """`descriptors_p16`: n/p = 3.1 only (49 imagettes for p = 16), below the
 n/p ≥ 4 of the other modes; the imagettes of a token overlap by half (step 4 for 8 px), so the
 observations are not independent. `descriptors_p48`: 359 cells only, "other" has 3 and "land
-use" none, and some splits have no "other" cell in a part; the 4 tokens make a short series.
+use" none: "other" has one cell in each part of the recommended split, and some other
+folds have no "other" cell in a part; the 4 tokens make a short series. The guard band of the
+split (training and validation cells touching a test cell are removed) leaves cells in no
+part: 162 for `descriptors_p16` and 18 for `descriptors_p48` (`describe()["n_unassigned"]`).
 Neither mode was evaluated in the transformer study (the GLCM bounds are fixed constants
 measured on the `recommended` training cells).""",
     "aviris_ca_ml": f"""In the transformer study, p = 166 with T = 14 ran out of GPU memory
@@ -299,13 +302,19 @@ one. 353 windows only, 9 classes of 28 to 77 windows: barren has a single window
 evergreen_forest 2 in fold 4, so a test or validation fold holds very few of them.""",
     "uav": """`spatio_spectral` (p = 32, n/p = 3.75): the two halves share a row, and the
 mode was not evaluated in the transformer study (R23 evaluated the `spectral_w48` and
-`spectral_w64` windows).""",
+`spectral_w64` windows). Recommended split (fold 0): 6 663 / 3 104 / 3 140 windows; every
+code is in train, but six codes lie in a single 480-pixel block and are in train only, and
+nine codes are absent from validation and nine from test (see {doc}`/datasets/uav_hsi_crop`).""",
     "kaggle_wheat": """`spatio_spectral` (p = 48, n/p = 5.3): a few quadrants have fewer valid
 pixels (101 at least, 2.1p); not evaluated in the transformer study (R23 evaluated the
 `spectral_w48` and `spectral_w64` windows: +9.0 points over the mirror at p = 64).""",
     "placenta": """`spatio_spectral` (p = 24): the two band windows overlap by 46 %; with the
-SCM about 0.5 % of the tokens are masked (measured below). Not evaluated in the transformer
-study.""",
+SCM about 0.5 % of the tokens are masked (measured below). Some windows are mostly background
+or saturated: every token of 1 (`spectral`), 443 (`spatial`) and 43 (`spatio_spectral`)
+windows is masked, and these windows are left out of the series (`describe()["n_empty"]`).
+A few kept tokens are ill-conditioned but below the `1e12` threshold of `check_spd`: κ above
+1e8 for 4 (`spectral`, largest 1.0e9), 15 (`spatial`, 1.6e10) and 5 (`spatio_spectral`,
+6.9e8) tokens. Not evaluated in the transformer study.""",
     "rices90": """`spatio_spectral` (p = 32, S = 4): a short series; the smallest grains give
 halves of fewer than 2p pixels (masked tokens), and the variety is confounded with the
 session (warning above). Not evaluated in the transformer study.""",
@@ -404,8 +413,12 @@ def stats_table(name, modes):
             continue
         k = d["kappa"]
         n = fmt(d["n_samples"])
-        if d.get("n_loader") not in (None, d["n_samples"]):  # recovered by series_samples
-            n += f" (loader {fmt(d['n_loader'])})"
+        if d.get("n_loader") not in (None, d["n_samples"] + d.get("n_empty", 0)):
+            n += f" (loader {fmt(d['n_loader'])})"  # recovered by series_samples
+        if d.get("n_empty"):
+            n += f", {fmt(d['n_empty'])} all-masked left out"
+        if d.get("n_unassigned"):
+            n += f", {fmt(d['n_unassigned'])} in no part of the split"
         lines.append(
             f"| {label} | {n} | {d['S']} / {d['S_median']:g} | {d['p']} | "
             f"{fmt(d['n_t'])} ({fmt(d['n_t_min'])}) | {d['n_t_over_p']:.1f} | "
@@ -493,7 +506,8 @@ def page_text(name, modes):
     stats_text = (f"""Measured on the real data (BERTHA, {when}, default parameters of each mode,
 `describe()`): number of samples, tokens per series, observations per token among the
 unmasked tokens, fraction of SPD (unmasked) tokens and condition number κ of the unmasked
-tokens.
+tokens. Samples: the series exposed (samples whose tokens are all masked are left out and
+counted; samples in no part of the recommended split, such as a guard band, are counted).
 
 {stats}""" if stats else "Not measured: no copy of the data can feed these modes.")
     usage = (f"""Every default can be overridden by name:
