@@ -33,8 +33,8 @@ A slice shorter than one window gives a single token over its frames; windows
 with fewer than 2p frames become identity tokens (masked).
 
 This code is kept as it is: it does not use the `core` interface of the other
-pages (no `split`, `normalize`, `task` or `keep` options, no checks against a
-data atlas sheet). For a maintained environmental sound dataset, use
+pages (no `split`, `normalize`, `task` or `keep` options, no checks of the counts against
+reference values). For a maintained environmental sound dataset, use
 {doc}`esc50`.
 
 ## How to cite

@@ -108,7 +108,7 @@ estimator (`"scm"`, the sample covariance matrix, by default).
   the recording when the event is near its end; recordings shorter than 15 s
   are used whole, without padding.
 - `crop_s=None`: the whole recording.
-- `crop_s=5.0`: a 5 s excerpt, which reproduces the atlas benchmark.
+- `crop_s=5.0`: a 5 s excerpt, the length of the BirdSet benchmark excerpts.
 
 Why 15 s: the recordings last 0.6 s to 53 min, so whole recordings give frame
 counts that span three orders of magnitude and heavy caches. Measured on the
@@ -152,7 +152,7 @@ recordists. With `fold=1`: 3 065 / 1 024 / 1 016.
 | Risk | Measure | Residual |
 |---|---|---|
 | same recordist (individual, site, equipment) in train and test | `StratifiedGroupKFold` by recordist; no recordist shared between train, val and test (tested on all 5 folds) | none for recordists |
-| 10 pairs of identical 5 s excerpts under two Xeno-Canto identifiers (atlas) | kept | documented: they can fall in different folds if the two recordists differ |
+| 10 pairs of identical 5 s excerpts under two Xeno-Canto identifiers | kept | documented: they can fall in different folds if the two recordists differ |
 | domain shift to soundscapes | not measurable (test sets absent) | documented |
 
 ## Supported tasks
@@ -170,7 +170,7 @@ from spdnet_datasets.audio.birdset_xcm import BirdSetXCMDataset
 train = BirdSetXCMDataset(subset="train", fold=1, balance="weights")
 test = BirdSetXCMDataset(subset="test", fold=1)
 whole = BirdSetXCMDataset(subset=None, crop_s=None)  # whole recordings (heavy cache)
-atlas = BirdSetXCMDataset(subset=None, crop_s=5.0)   # 5 s excerpts: reproduces the atlas benchmark
+short = BirdSetXCMDataset(subset=None, crop_s=5.0)   # 5 s excerpts, as in the BirdSet benchmark
 ```
 
 ## Migration notes

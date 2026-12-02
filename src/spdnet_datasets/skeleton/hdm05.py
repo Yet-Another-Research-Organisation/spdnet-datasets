@@ -12,7 +12,7 @@ Covariances
   sequences with fewer than ``2p = 186`` frames are excluded and listed in
   ``excluded`` (the matrices cannot be re-estimated).
 - ``features="c31"``: 31 x 31 joint covariance, sum of the three per-coordinate
-  blocks of C93 (variables ordered coordinate-major, as inferred by the atlas):
+  blocks of C93 (variables ordered coordinate-major, as inferred from the variances):
   ``C31[j, k] = sum_d C93[31 d + j, 31 d + k]``; ``2p = 62 <= 94`` keeps every
   sequence.
 

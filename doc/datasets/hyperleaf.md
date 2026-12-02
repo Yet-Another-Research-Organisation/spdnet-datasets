@@ -133,7 +133,7 @@ cultivar (seed 0): test = fold `fold`, validation = fold `fold + 1`. With
 | Risk | Measure | Residual |
 |---|---|---|
 | leaves of the same plot in train and test | groups = reconstructed plot; checked by the real-data test | the plot is a reconstruction, not documented by the authors |
-| random split of leaves | not offered | the atlas measures a cultivar TS-LR (tangent-space logistic regression) accuracy of 0.915 with a random split, against 0.669 grouped; for GrainWeight, R² is 0.79 against 0.18 |
+| random split of leaves | not offered | a TS-LR (tangent-space logistic regression) baseline reaches a cultivar accuracy of 0.915 with a random split, against 0.669 grouped; for GrainWeight, R² is 0.79 against 0.18 |
 | regression on GrainWeight | grouped split (one value per plot) | with only 24 values, the regression is close to a classification of plots |
 
 ## Supported tasks

@@ -15,10 +15,10 @@ Labels: ``target="cultivar"`` (4 classes, default), ``"fertilizer"`` (3
 levels) or ``"combined"`` (12); ``task="regression"`` returns the continuous
 targets ``regression_targets`` (default ``("GrainWeight", "Gsw", "PhiPS2")``).
 
-Split (atlas): StratifiedGroupKFold(5) by reconstructed plot, group =
+Split: StratifiedGroupKFold(5) by reconstructed plot, group =
 ``GrainWeight | cultivar | Fertilizer`` (24 groups; all the images of a plot
-share its grain weight). A random split is much more optimistic (fiche:
-TS-LR cultivar 0.915 random vs 0.669 grouped).
+share its grain weight). A random split is much more optimistic (TS-LR
+baseline, cultivar accuracy: 0.915 random vs 0.669 grouped).
 
 Outputs: covariance; mean = per-band mean of the leaf pixels; raw = the leaf
 pixels ``(n, p)`` float32, exactly the observations of the covariance (``n``

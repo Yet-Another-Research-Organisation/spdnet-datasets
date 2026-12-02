@@ -32,8 +32,8 @@ but other recordings have varying yet collinear bins and the fetch raises
 Splits and leakage
 ------------------
 No official split. The participant code is not documented; it is inferred
-from the file name (characters 7-8, code ``00`` merged with ``14``, same date),
-as in the data atlas. ``splits["fold<k>"]`` is a ``GroupKFold(n_folds=4)``
+from the file name (characters 7-8, code ``00`` merged with ``14``, same date).
+``splits["fold<k>"]`` is a ``GroupKFold(n_folds=4)``
 over participants (leave-one-subject-out on 77 GHz, which has 4 codes);
 ``"recommended"`` is fold ``fold``. Validation sets are empty (only 4 to 7
 participants). Exact duplicates (``(copy)``/``(another copy)`` files, md5

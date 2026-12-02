@@ -1,4 +1,4 @@
-"""MSTAR SOC on the real data: counts per class vs the atlas fiche."""
+"""MSTAR SOC on the real data: counts per class vs reference counts."""
 
 import pytest
 

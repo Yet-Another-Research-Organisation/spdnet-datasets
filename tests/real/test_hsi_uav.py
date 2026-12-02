@@ -12,7 +12,7 @@ ROOT = dataset_dir("HYPERSPECTRAL", "UAV-HSI-Crop")
 
 
 def test_source_grids_are_complete():
-    """Fiche: 433 patches, grids XJM 9 x 17, MJK_N 13 x 10, MJK_S 15 x 10."""
+    """Reference counts: 433 patches, grids XJM 9 x 17, MJK_N 13 x 10, MJK_S 15 x 10."""
     skip_if_missing(ROOT / "source")
     p = list_patches(ROOT / "source")
     assert len(p) == 433

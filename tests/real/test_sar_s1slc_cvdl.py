@@ -1,4 +1,4 @@
-"""S1SLC_CVDL on the real zarr store: counts per city and class vs the atlas fiche."""
+"""S1SLC_CVDL on the real zarr store: counts per city and class vs reference counts."""
 
 import pytest
 

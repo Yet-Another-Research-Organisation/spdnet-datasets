@@ -1,23 +1,23 @@
-"""HDM05 and NTU RGB+D 120 against the local copies and their atlas sheets."""
+"""HDM05 and NTU RGB+D 120 against the local copies and their reference counts."""
 
 import json
 from collections import Counter
+from pathlib import Path
 
 import numpy as np
 import pytest
 
 from spdnet_datasets.core import assert_no_leakage
 from spdnet_datasets.skeleton import hdm05, ntu120
-from tests.conftest import DATA_ROOT, dataset_dir, skip_if_missing
+from tests.conftest import dataset_dir, skip_if_missing
 
 pytestmark = [pytest.mark.real_data,
               pytest.mark.filterwarnings("ignore:HDM05 has no actor:UserWarning")]
-CATALOG = DATA_ROOT.parent / "_atlas_v2" / "site" / "catalog.json"
+REFERENCE = Path(__file__).with_name("reference_counts.json")
 
 
 def _sheet(dataset_id):
-    skip_if_missing(CATALOG)
-    return {d["id"]: d for d in json.loads(CATALOG.read_text())["datasets"]}[dataset_id]
+    return json.loads(REFERENCE.read_text())[dataset_id]
 
 
 def _root(name):
@@ -30,9 +30,7 @@ def _root(name):
 def test_hdm05_counts_match_sheet():
     sheet, index = _sheet("hdm05"), hdm05._index(_root("HDM05"))
     assert len(index) == sheet["n_samples"]["total"] == 2086
-    expected = {f"{int(k.split()[1]):03d}": v
-                for k, v in sheet["class_distribution"]["total"].items()}
-    assert dict(Counter(index["label"])) == expected
+    assert dict(Counter(index["label"])) == sheet["class_distribution"]
     assert index["n_obs"].min() == 94 and (index["n_obs"] < 186).sum() == 604
 
 
@@ -63,7 +61,7 @@ def test_ntu_counts_and_official_splits_match_sheet(ntu_index):
     sheet = _sheet("ntu_rgbd_120")
     n = sheet["n_samples"]
     assert len(ntu_index) == n["total"] == 114480
-    assert dict(Counter(ntu_index["label"])) == sheet["class_distribution"]["total"]
+    assert dict(Counter(ntu_index["label"])) == sheet["class_distribution"]
     in_xsub = ntu_index["subject"].isin(ntu120.TRAIN_SUBJECTS)
     assert (in_xsub.sum(), (~in_xsub).sum()) == (n["X-Sub train"], n["X-Sub test"])
     in_xsetup = ntu_index["setup"] % 2 == 0

@@ -7,8 +7,8 @@ embeds the resulting files, so the CI never needs the datasets::
 
 Writes ``doc/_static/figures/<page>/<kind>.{png,json}`` (fixed or interactive,
 see ``figures_io.py``) and ``summary.json`` (class
-counts per split, p, n). The five figure kinds follow the dataset-atlas contract,
-plus the eigenvalue spectrum:
+counts per split, p, n). The five figure kinds are the standard ones of every dataset
+page, plus the eigenvalue spectrum:
 
 - ``raw_samples``: examples of the preprocessed data;
 - ``class_hist``: samples per class and split;

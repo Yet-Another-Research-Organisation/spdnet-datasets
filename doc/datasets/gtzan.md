@@ -94,7 +94,7 @@ definite (SPD) covariance per excerpt over its frames (n ≈ 2 580), with the
 chosen estimator (`"scm"`, the sample covariance matrix, by default). No
 excerpt is excluded by the n ≥ 2p check or the SPD check.
 
-**Duplicates.** The 14 pairs of identical signals measured by the atlas are
+**Duplicates.** The 14 pairs of identical signals (same samples) are
 removed (the second file of each pair is dropped): `pop.00060`, `pop.00071`,
 `metal.00094`, `metal.00063`, `disco.00099`, `metal.00064`, `metal.00061`,
 `reggae.00082`, `rock.00016`, `metal.00065`, `metal.00066`, `hiphop.00045`,

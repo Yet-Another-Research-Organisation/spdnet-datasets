@@ -9,7 +9,7 @@ concentration is known per level, not measured per nut).
 
 Construction:
 
-1. Pistachio mask (as the dataset atlas): Otsu threshold on the mean
+1. Pistachio mask: Otsu threshold on the mean
    reflectance over 450-900 nm, opening (2 iterations), largest connected
    component, holes filled.
 2. Bands **decimated**, not averaged: one band in ``decimate``
@@ -116,7 +116,7 @@ def wavelengths(header):
 
 
 def otsu(values, bins=256):
-    """Otsu threshold (centre of the best histogram bin), as the dataset atlas."""
+    """Otsu threshold (centre of the best histogram bin)."""
     hist, edges = np.histogram(values[np.isfinite(values)], bins=bins)
     centres = (edges[:-1] + edges[1:]) / 2
     w0 = np.cumsum(hist)

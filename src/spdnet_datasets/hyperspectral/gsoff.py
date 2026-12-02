@@ -20,7 +20,7 @@ windows of the dataset folder):
 3. Covariance over the non-zero pixels of the window; windows with fewer than
    2p of them are discarded and counted.
 
-Split (atlas recommendation): StratifiedGroupKFold(5) over 96 x 96 pixel
+Split: StratifiedGroupKFold(5) over 96 x 96 pixel
 blocks, test = fold ``fold``, val = fold ``fold + 1``; val/test windows that
 overlap a training window (and test windows overlapping a val window) are
 removed.

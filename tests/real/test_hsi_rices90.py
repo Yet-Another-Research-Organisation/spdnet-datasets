@@ -16,8 +16,8 @@ def test_manifest_is_checked():
     assert report.n_checked > 0 and not report.missing and not report.wrong_size
 
 
-def test_grains_vs_fiche():
-    """Fiche: 180 cubes, 8796 grains (48 to 54 per cube); 64 bands give n >= 2p."""
+def test_grains_vs_reference():
+    """Reference counts: 180 cubes, 8796 grains (within 1 %); 64 bands give n >= 2p."""
     skip_if_missing(ROOT)
     b = fetch_rices90()
     assert b.info["n_cubes"] == 180 and b.info["excluded_n_lt_2p"] == 0

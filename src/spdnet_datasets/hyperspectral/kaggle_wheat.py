@@ -19,7 +19,7 @@ Construction (same band window as the former precomputation):
 Split: no plot, flight or position is available, so the patches are split
 with a stratified K-fold (``"stratified"`` = ``"recommended"``; test = fold
 ``fold``, val = fold ``fold + 1``). Neighbouring patches of one plot may fall
-on both sides: the leakage cannot be measured (atlas fiche).
+on both sides: the leakage cannot be measured.
 
 Download
 --------

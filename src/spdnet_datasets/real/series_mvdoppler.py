@@ -1,8 +1,8 @@
 """
-Covariance series from MVDoppler (atlas v2 sheet "mvdoppler"): mmWave Doppler snapshots of 1.28 s (128 Doppler bins x
+Covariance series from MVDoppler: mmWave Doppler snapshots of 1.28 s (128 Doppler bins x
 256 frames, two radar views) of people walking with 4 patterns (normal, phone call, hands in pockets, texting).
 
-- Token (atlas series "S1_fenetres64"): view x, log amplitude, the 64 central Doppler bins averaged by 4 (p = 16),
+- Token (windows of 64 frames): view x, log amplitude, the 64 central Doppler bins averaged by 4 (p = 16),
   Ledoit-Wolf covariance over windows of 64 frames, step 32 (T = 7 time windows, n/p = 4).
 - ``pooled`` (input of the SPDNet baseline BiMap-ReEig-BatchNorm-LogEig, no series): one covariance over the 256 frames, (N, 1, 16, 16).
 - Official subject-disjoint folds (design_table.csv): folds 1 + 2 train, fold 0 validation, fold 3 test, each

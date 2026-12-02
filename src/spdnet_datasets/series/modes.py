@@ -8,7 +8,7 @@ default parameters, chosen by rules only (no benchmark):
 1. ``n_t >= 2p`` for every token, ``>= 4p`` when the data allow it;
 2. tokens that cover the whole sample, with 0 or 50 % overlap;
 3. a number of tokens S between 4 and 32;
-4. ``p`` from the atlas or the user's recommendations when they exist;
+4. ``p`` from the covariance recipe of the dataset or the user's recommendations when they exist;
 5. a degenerate token (too few observations, constant, not SPD) becomes a masked identity token.
 
 Every default can be overridden: ``CovarianceSeries(name, mode, **params)``.

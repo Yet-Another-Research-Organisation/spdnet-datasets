@@ -1,5 +1,5 @@
 """
-Covariance series from BreizhCrops (atlas v2 sheet "breizhcrops"; Russwurm et al. 2020): Sentinel-2 L2A time series
+Covariance series from BreizhCrops (Russwurm et al. 2020): Sentinel-2 L2A time series
 of mean parcel reflectances, Brittany 2017, 9 crop classes (class mapping of the BreizhCrops paper).
 
 - Token = Ledoit-Wolf covariance of the 4 bands B2, B3, B4, B8 (visible + near infrared) over the cloud-free dates

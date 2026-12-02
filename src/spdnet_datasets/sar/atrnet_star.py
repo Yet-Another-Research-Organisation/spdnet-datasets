@@ -315,7 +315,7 @@ def fetch_atrnet_star(data_dir=None, cache_dir=None, *, split="SOC_40classes",
                                    "test": test[cond[test] == c]}
     splits["recommended"] = splits["official"]
     if split == "EOC_depression" and "official_30" in splits:
-        # fiche: validate on 30 deg, test on 45 and 60 deg
+        # validate on 30 deg, test on 45 and 60 deg
         splits["recommended"] = {"train": train, "val": test[cond[test] == "30"],
                                  "test": test[np.isin(cond[test], ["45", "60"])]}
     return Bunch(meta=meta, splits=splits, n_empty=dict(empty), root=root)

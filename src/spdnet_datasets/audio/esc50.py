@@ -38,7 +38,7 @@ Splits
 ``"official"`` (= ``"recommended"``): test = official fold ``fold``,
 validation = the next fold (cyclically), train = the three others. Groups are
 the source Freesound recording (``src_file``); the official folds keep the
-takes of one recording together, except 4 recordings (measured by the atlas)
+takes of one recording together, except 4 recordings
 that span two folds.
 
 Tasks: ``task="fine"`` (50 classes) or ``task="coarse"`` (the 5 major

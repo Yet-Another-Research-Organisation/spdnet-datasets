@@ -68,8 +68,7 @@ actor and take identifiers are **not** in the copy: only the matrices are, so
 there is no `raw_samples` figure and no `return_raw` / `return_mean`. The file
 name gives the number of frames T of the sequence (94 to 901, median 251) and
 the class (0 to 116). The order of the 93 variables is not documented; the
-atlas infers a coordinate-major order (x of the 31 joints, then y, then z) from
-the block structure of the variances.
+block structure of the variances points to a coordinate-major order (x of the 31 joints, then y, then z).
 
 ## Classes
 

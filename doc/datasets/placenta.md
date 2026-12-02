@@ -95,7 +95,7 @@ class, probably a filter change of the sensor.
 2. **Observations**: the 576 pixels of the window. Windows with fewer than 2p
    valid pixels would be discarded: none are.
 3. **Estimator**: SCM (sample covariance matrix) by default. **341 SCM are
-   singular** (0.44 %, the atlas says 0.45 %); they are discarded and counted
+   singular** (0.44 %); they are discarded and counted
    in `info["excluded_not_spd"]`. Another estimator (`"ledoit_wolf"`, ...)
    may keep them. The splits are drawn on the list of all windows, so two
    estimators share the same test images.

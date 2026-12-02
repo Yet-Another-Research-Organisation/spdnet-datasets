@@ -1,5 +1,5 @@
 """
-Covariance series from real datasets (strategies of the data atlas, chapter "Séries de covariances").
+Covariance series from real datasets.
 
 Output contract of every ``*_series`` builder (``real/series*.py``)::
 
@@ -77,7 +77,7 @@ from ..core.estimators import check_sample_size, check_spd, estimate_covariance
 FMCW_CLASSES = ["B", "K", "P", "G", "W", "SU", "SD", "STW", "WTS", "WTF", "FTW"]
 HYPERLEAF_CULTIVARS = ["Heerup", "Kvium", "Rembrandt", "Sheriff"]
 DEEPHS_RIPENESS = ["unripe", "perfect", "overripe"]  # "ripe" is merged into "perfect", as in deephsfruit.py
-DOPNET_CELLS = ["geste 0", "geste 1", "geste 2", "geste 3"]  # class names of the cells are ambiguous (atlas)
+DOPNET_CELLS = ["geste 0", "geste 1", "geste 2", "geste 3"]  # class names of the cells are ambiguous
 PASTIS_CLASSES = ["Meadow", "Soft winter wheat", "Corn", "Winter barley", "Winter rapeseed", "Spring barley",
                   "Sunflower", "Grapevine", "Beet", "Winter triticale", "Winter durum wheat",
                   "Fruits, vegetables, flowers", "Potatoes", "Leguminous fodder", "Soybeans", "Orchard",
@@ -443,8 +443,8 @@ def dopnet_series(
     max_per_cell: int | None = None,
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
     """(n_gestures, T_max, p, p) covariances of the log Doppler power over windows of frames, identity after the
-    last window; labels = cell index 0..3 of the training files (the class names of the cells are ambiguous,
-    see the data atlas: only the index is used); frames per covariance (``min(window, gesture length)``);
+    last window; labels = cell index 0..3 of the training files (the class names of the cells are ambiguous:
+    only the index is used); frames per covariance (``min(window, gesture length)``);
     person index (A-F)."""
     from scipy.io import loadmat
 
@@ -536,7 +536,7 @@ def kaggle_wheat_series(
     data, labels, means = [], [], []
     for path in sorted(glob.glob(os.path.join(root, "*.tif"))):
         pixels = tifffile.imread(path).astype(np.float64)[..., :n_bands].reshape(-1, n_bands) / 65535.0
-        if not pixels.any():  # 23 patches are entirely zero (atlas)
+        if not pixels.any():  # 23 patches are entirely zero
             continue
         covariances, mean = spectral_windows(pixels, band_window, band_step, "ledoit_wolf", return_mean=True)
         data.append(covariances)

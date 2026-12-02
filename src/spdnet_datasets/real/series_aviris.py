@@ -1,5 +1,5 @@
 """
-Covariance series from AVIRIS-C CA TS14 MIX (data atlas): 2034 windows of 600 m (32 x 32 pixels) over California,
+Covariance series from AVIRIS-C CA TS14 MIX: 2034 windows of 600 m (32 x 32 pixels) over California,
 14 acquisition dates, 224 bands (166 clean ones: 424-1293, 1483-1772 and 2038-2437 nm), label = proportions of 13
 land-cover classes (CDL). Here a pure classification task with fewer classes: the proportions
 are summed into 7 groups and a window is kept when its dominant group covers at least ``purity`` of it.

@@ -127,7 +127,7 @@ The defaults follow rules, not a benchmark:
 1. `n_t ≥ 2p` for every token, and `n_t ≥ 4p` when the data allow it;
 2. the tokens cover the whole sample, with 0 or 50 % overlap;
 3. between 4 and 32 tokens;
-4. `p` from the data atlas or from the users' choices when they exist (CI4R, Dop-NET,
+4. `p` from the covariance recipe of the dataset page or from the users' choices when they exist (CI4R, Dop-NET,
    NTU, PASTIS-R and the large-p modes reuse the parameters of `real/series*.py`);
 5. a degenerate token becomes a masked identity token (see below).
 

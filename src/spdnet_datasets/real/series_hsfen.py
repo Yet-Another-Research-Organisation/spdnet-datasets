@@ -1,6 +1,6 @@
 """
-Covariance series from hyperspectral windows centred on labelled pixels (atlas chapter "Hyperspectral
-(fenêtres Chikusei, GSOFF, UAV-HSI-Crop)"): each window gives one covariance per spectral window of
+Covariance series from hyperspectral windows centred on labelled pixels (Chikusei, GSOFF,
+UAV-HSI-Crop): each window gives one covariance per spectral window of
 ``band_window`` bands (step ``band_step``), Ledoit-Wolf over its pixels, as for UAV-HSI-Crop. Positions are
 spectral windows: each has its own identity.
 

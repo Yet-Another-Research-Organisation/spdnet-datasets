@@ -6,7 +6,7 @@ grid, acquired over 9 sessions (``index.csv``: variety, bundle, session
 folder, file). Each session has a dark reference ``black.raw``; each cube
 holds a white reference panel under the grains.
 
-Construction (atlas recipe, as the former ``series_rices``):
+Construction (as the former ``series_rices``):
 
 1. Dark reference of the session subtracted; relative reflectance against the
    white panel (rows above the panel only).

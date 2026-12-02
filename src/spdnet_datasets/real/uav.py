@@ -1,8 +1,8 @@
 """
 Deprecated: legacy UAV-HSI-Crop loader of the prepared ``*_W15_T80`` windows.
 
-The prepared windows do not follow the official patch grid (atlas fiche:
-23-41 % of them straddle two non-neighbouring patches). Use
+The prepared windows do not follow the official patch grid
+(23-41 % of them straddle two non-neighbouring patches). Use
 :class:`spdnet_datasets.hyperspectral.uav.UAVDataset` (registered as ``"uav"``),
 which rebuilds the windows from ``source/``. The legacy class is kept as
 ``UAVLegacyDataset`` (registered as ``"uav_legacy"``).

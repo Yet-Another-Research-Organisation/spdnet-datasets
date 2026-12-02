@@ -11,8 +11,8 @@ truth (:func:`read_scene_crop`). The former v1 windows were cut from the
 non-transposed array and 718 / 760 of them were mislabelled; they are not
 used.
 
-Construction: the windows of the atlas re-extraction v2
-(``prepared_v2/chikusei_v2.h5``, built from ``source/`` in the right frame):
+Construction: the v2 windows (``prepared_v2/chikusei_v2.h5``, built from the two
+``.mat`` files of ``source/`` in the right frame by :func:`prepare_v2`):
 15 x 15 windows centred on labelled pixels of a 4-pixel grid, label = class
 of the central pixel. One band in ``band_step`` (default 2): p = 64, n = 225
 >= 2p (``band_step=1`` gives p = 128 and raises
@@ -33,8 +33,8 @@ bytes) from the Space Application Laboratory of the University of Tokyo
 ``<cache_dir>/Chikusei/downloads/``. No checksum is published: the size of the zip
 is checked and the CRC-32 of every member while it is extracted. The v2 windows
 are then rebuilt from the scene (:func:`prepare_v2`, about 1.5 GB of memory) with
-the block assignment of the atlas extraction (:data:`BLOCK_SPLIT`), so they are
-identical to the local ``prepared_v2/chikusei_v2.h5`` (checked on BERTHA). Licence:
+the fixed block assignment of the split (:data:`BLOCK_SPLIT`), so the windows,
+labels and splits do not depend on the machine. Licence:
 Creative Commons (CC BY 3.0 on the mirrors); acknowledge the Space Application
 Laboratory and cite the report SAL-2016-05-27. Already downloaded::
 
@@ -71,7 +71,7 @@ SCENE_FILE = "HyperspecVNIR_Chikusei_20140729.mat"
 GT_FILE = "HyperspecVNIR_Chikusei_20140729_Ground_Truth.mat"
 SOURCE = f"source/{SCENE_FILE}"
 PREPARED = "prepared_v2/chikusei_v2.h5"
-# Spatial split of the atlas v2 extraction (prepared_v2/summary_v2.json): squares of
+# Fixed spatial split of the v2 windows: squares of
 # BLOCK pixels, block id = (row // BLOCK) * BLOCK_COLS + col // BLOCK, code 0/1/2 =
 # train/val/test (best of 60 000 random assignments, seed 0).
 BLOCK, BLOCK_COLS, STRIDE = 320, 8, 4
@@ -97,7 +97,7 @@ def read_scene_crop(mat_path, r0, r1, c0, c1, key="chikusei"):
 def prepare_v2(source, out, sizes=(15, 23)):
     """Rebuild the v2 windows of ``prepared_v2/chikusei_v2.h5`` from the two ``.mat`` files.
 
-    Same rule as the atlas extraction: centres = labelled pixels on a
+    Centres = labelled pixels on a
     :data:`STRIDE`-pixel grid at least ``w // 2`` from the border, label = GT
     of the centre, split of the centre's block (:data:`BLOCK_SPLIT`), kept when
     the centre is at Chebyshev distance >= ``w + 1`` of any pixel of another

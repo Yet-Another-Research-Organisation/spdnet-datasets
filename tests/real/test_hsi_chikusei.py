@@ -37,8 +37,8 @@ def test_prepared_windows_are_in_the_source_frame():
     np.testing.assert_allclose(crop, win, atol=1)
 
 
-def test_counts_match_the_atlas_fiche():
-    """Fiche (15 x 15): train 2421, val 789, test 989, buffer 645."""
+def test_counts_match_the_reference():
+    """Reference counts (15 x 15): train 2421, val 789, test 989, buffer 645."""
     skip_if_missing(ROOT)
     b = fetch_chikusei()
     sp = b.splits["recommended"]

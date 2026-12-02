@@ -12,8 +12,8 @@ pytestmark = pytest.mark.real_data
 ROOT = dataset_dir("HYPERSPECTRAL", "HyperLeaf2024")
 
 
-def test_counts_vs_fiche():
-    """Fiche: 1590 labelled leaves, 24 plots (GrainWeight | cultivar | Fertilizer)."""
+def test_counts_vs_reference():
+    """Reference counts: 1590 labelled leaves, 24 plots (GrainWeight | cultivar | Fertilizer)."""
     skip_if_missing(ROOT)
     b = fetch_hyperleaf()
     assert b.covariances.shape == (1590, 204, 204)

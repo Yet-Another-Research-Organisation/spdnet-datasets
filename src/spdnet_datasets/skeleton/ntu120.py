@@ -16,7 +16,7 @@ not available in the copy.
 
 - ``features="parts"`` (default, ``p = 15``): per frame, mean root-centred
   coordinates of five body parts of four joints (trunk, left arm, right arm,
-  left leg, right leg; :data:`PARTS`), as the atlas sheet "C15". ``n >= 30``
+  left leg, right leg; :data:`PARTS`). ``n >= 30``
   keeps about 97 % of the sequences.
 - ``features="joints"`` (``p = 75``): the 25 x 3 raw coordinates, as the former
   ``utils/ntu120_covariance_precompute.py``. ``n >= 150`` keeps only about

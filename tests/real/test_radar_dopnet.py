@@ -1,4 +1,4 @@
-"""Dop-NET on the real copy: counts and cell order compared with the atlas sheet ``dop_net``."""
+"""Dop-NET on the real copy: counts and cell order compared with reference values."""
 
 import collections
 
@@ -17,7 +17,7 @@ from tests.conftest import dataset_dir, skip_if_missing
 pytestmark = pytest.mark.real_data
 ROOT = dataset_dir("RADAR_DOPPLER", "Dop-NET")
 
-# atlas sheet dop_net: class_distribution of the training files per person
+# reference counts: class distribution of the training files per person
 PER_PERSON = {"A": (56, 98, 64, 105), "B": (112, 116, 72, 105), "C": (85, 132, 80, 137),
               "D": (70, 112, 71, 93), "E": (56, 98, 91, 144), "F": (87, 140, 101, 208)}
 CELLS = ("Wave", "Pinch", "Swipe", "Click")

@@ -1,5 +1,5 @@
 """
-Covariance series from TreeSatAI-Time-Series (data atlas, chapter 21): one series per 60 m patch, one token per
+Covariance series from TreeSatAI-Time-Series: one series per 60 m patch, one token per
 calendar month (T = 12, position = month). A token is the 10 x 10 Ledoit-Wolf covariance of the Sentinel-2
 bands B02-B12 over the clear pixels (snow and cloud probability both 0, 10 bands finite and positive) of all the
 acquisitions of that month (36 pixels per date), diagonally loaded by 1e-6 tr(C) / p. A month with fewer than

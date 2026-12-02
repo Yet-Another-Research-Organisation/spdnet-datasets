@@ -1,6 +1,6 @@
 """
-Covariance series from audio clips (atlas v2, sheets ESC-50, GTZAN and BirdSet XCM; same chain as the atlas
-script ``audio_common.py``): log-mel spectrogram (64 bands, window ~46 ms, hop = window / 4, floor at max - 80 dB),
+Covariance series from audio clips (ESC-50, GTZAN and BirdSet XCM; same chain as
+``audio/_features.py``): log-mel spectrogram (64 bands, window ~46 ms, hop = window / 4, floor at max - 80 dB),
 20 MFCC (orthonormal DCT-II of the log-mel bands), then one Ledoit-Wolf covariance of the 20 MFCC per time window
 of ``window_s`` seconds (step = half a window). Positions are time windows: they carry no identity of their own
 (a sound event can fall in any window).

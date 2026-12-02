@@ -10,7 +10,7 @@ Split ``"official"``: train = 17 deg depression (2 747 chips), test = 15 deg
 (2 425 chips); validation = 10 % of train (stratified). **Inherent leakage of
 the protocol**: the *same vehicles* (same serial number for every class) are
 imaged at 17 and 15 deg, and 99.8 % of the test chips have a training chip of
-the same class within 2 deg of azimuth (atlas). SOC measures a 2 deg
+the same class within 2 deg of azimuth. SOC measures a 2 deg
 generalisation in depression, not recognition of new vehicles. There is no
 exact duplicate (md5).
 

@@ -12,8 +12,8 @@ soundscape test sets.
 
 Samples: species with at least ``min_recordings`` (10) recordings in the copy
 (95 species, 5 185 recordings). ``ebird_code_multilabel`` holds one species
-per row, so the task is single-label. The atlas measured 10 pairs of identical
-5 s excerpts under two Xeno-Canto identifiers; they are kept.
+per row, so the task is single-label. 10 pairs of identical
+5 s excerpts appear under two Xeno-Canto identifiers; they are kept.
 
 Covariances
 -----------
@@ -26,7 +26,7 @@ covariance-series modes (:mod:`spdnet_datasets.series`). The excerpt starts at 0
 detected (6.2 % of the kept recordings) and is shifted to stay inside the
 recording when the event is near its end; recordings shorter than ``crop_s``
 (22.9 %) are used whole, without padding. ``crop_s=None`` uses the whole
-recording, ``crop_s=5.0`` reproduces the atlas sheet.
+recording, ``crop_s=5.0`` gives the 5 s excerpts of the BirdSet benchmark.
 
 Splits
 ------
@@ -478,7 +478,7 @@ def fetch_birdset_xcm(data_dir=None, cache_dir=None, keep=None, estimator="scm",
         Excerpt length (s, default 15) centred on the first detected event (start
         of the recording when no event is detected, shifted to stay inside the
         recording); shorter recordings are used whole, without padding. ``None``
-        uses the whole recording; ``5.0`` reproduces the atlas sheet. Part of
+        uses the whole recording; ``5.0`` gives the 5 s excerpts of the BirdSet benchmark. Part of
         the cache key.
 
     Returns

@@ -111,8 +111,8 @@ mosaic**:
    polarisations.
 3. It reads every patch back from the rebuilt mosaic to check the result.
 
-The result has 1 333 overlapping pairs: the 1 241 pairs found by the atlas
-plus 92 more exact overlaps of at least 5 250 pixels. These pairs form 11
+The result has 1 333 overlapping pairs: 1 241 pairs found by a first probe
+of the patch grid plus 92 more exact overlaps of at least 5 250 pixels. These pairs form 11
 connected components instead of 15, with no label conflict. Note that file
 names `1` to `150` exist in both `train_set` and `test_set` for **different**
 images.
@@ -124,16 +124,14 @@ A cell is kept when three conditions hold:
 - at least `min_annotated=0.9` of its pixels are annotated;
 - its majority class holds at least `purity=0.75` of the annotated pixels.
 
-This gives 57 267 cells. The atlas reports 57 358, a difference of less than
-2 % per class.
+This gives 57 267 cells.
 
 ## Splits
 
 The official per-image split is not used: 43 of the 150 test patches overlap a
 training patch. `macro1024_fold{k}` are `StratifiedGroupKFold(5)` folds on
 1 024 × 1 024 pixel macro-blocks of the mosaic, identified by
-(component, row // 1024, col // 1024). This gives 123 macro-blocks (atlas:
-121). The validation part is a grouped fold. A **guard band** removes the
+(component, row // 1024, col // 1024). This gives 123 macro-blocks. The validation part is a grouped fold. A **guard band** removes the
 training and validation cells that touch a test cell, within two cells.
 
 For `recommended` (fold 0), the split is 33 407 train, 11 013 validation and
