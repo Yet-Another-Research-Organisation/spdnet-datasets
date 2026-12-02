@@ -56,12 +56,21 @@ Options, all off by default (the default outputs do not change):
   :class:`~spdnet_datasets.series.CovarianceSeries`).
 
 ``n_steps=1`` gives plain covariance generation (the trajectory is ``G(0)``), except for the
-rotating scenario, which needs two steps. The formulas are on the documentation page
-*Synthetic data*.
+rotating scenario, which needs two steps.
+
+I.i.d. covariance datasets (one generator for all synthetic data): with ``n_steps=1``,
+``class_centres`` replaces step 2 by an i.i.d. construction of the class centres, from eigenvalue
+profiles (``"spectral"``, :func:`spectral_centres`) or from per-class perturbations of a random SPD
+matrix (``"perturbed"``, :func:`perturbed_centres`), and ``distribution="isospectral"`` adds a token
+distribution with the spectrum of the centre and Haar eigenvectors (:func:`sample_isospectral`).
+The former ``ScaleMatrixGeneratorDiagonal``, ``ScaleMatrixGeneratorBlock`` and ``WishartGenerator``
+(module ``data_generator``, deprecated) are thin wrappers of :func:`generate_series`. The formulas
+are on the documentation page *Synthetic data*.
 """
 
 import math
 from dataclasses import dataclass, field
+from typing import Literal
 
 import numpy as np
 import torch
@@ -69,6 +78,7 @@ from yetanotherspdnet.functions.spd_geometries.affine_invariant import (
     affine_invariant_distance,
     affine_invariant_exp,
     affine_invariant_exp_coordinates,
+    affine_invariant_mean,
     affine_invariant_parallel_transport,
 )
 from yetanotherspdnet.functions.spd_linalg import (
@@ -111,7 +121,20 @@ class SeriesConfig:
     df: int | list[int] = 300
     """Wishart degrees of freedom, one value or one per class."""
     distribution: str = "wishart"
-    """'wishart' or 'inverse_wishart'."""
+    """'wishart', 'inverse_wishart' (both of arithmetic mean G_i(t)) or 'isospectral' (Q G_i(t) Q^T
+    with a Haar rotation Q per token: every token has the spectrum of its centre; ``df`` is not
+    used)."""
+    isospectral_blocks: list[int] | None = None
+    """'isospectral' only: sizes of the diagonal blocks of Q (summing to p), Q = diag(Q_1, ...,
+    Q_k) with independent Haar Q_j; None for a single block (Q Haar on O(p))."""
+    class_centres: str = "tangent"
+    """Construction of the class centres: "tangent" (default, G_i(t) = Exp_{G(t)}(u_i(t))),
+    "spectral" (:func:`spectral_centres`) or "perturbed" (:func:`perturbed_centres`). The last two
+    are i.i.d. constructions without time axis: they need ``n_steps=1`` and the static scenario."""
+    centre_options: dict = field(default_factory=dict)
+    """Keyword arguments of :func:`spectral_centres` or :func:`perturbed_centres` (besides
+    ``n_features`` and ``n_classes``); the ``seed`` of :func:`perturbed_centres` defaults to
+    ``seed``."""
     tangent_noise_std: float | list[float] = 0.0
     """Std of the per-step tangent noise on each u_i (coordinates at G(t)), one value or one per
     class; the std before the noise is centred over the classes."""
@@ -201,27 +224,183 @@ def sample_wishart(
     n_samples: int,
     generator: torch.Generator,
     inverse: bool = False,
+    parametrisation: Literal["mean", "scale"] = "mean",
 ) -> torch.Tensor:
     """
-    SPD samples whose arithmetic mean is ``centres``.
+    Wishart or inverse Wishart SPD samples around ``centres``.
 
-    Wishart: ``Sigma = G^{1/2} (X X^T / df) G^{1/2}``, ``X`` of shape (p, df), N(0, 1).
-    Inverse Wishart: ``Sigma = (df - p - 1) G^{1/2} (X X^T)^{-1} G^{1/2}``.
+    ``parametrisation="mean"`` (default): the arithmetic mean of the samples is ``G`` = ``centres``.
+    Wishart: ``Sigma = G^{1/2} (X X^T / df) G^{1/2}``, ``X`` of shape (p, df), N(0, 1), that is
+    ``W(G / df, df)``. Inverse Wishart: ``Sigma = (df - p - 1) G^{1/2} (X X^T)^{-1} G^{1/2}``,
+    that is ``W^{-1}((df - p - 1) G, df)``, which needs ``df > p + 1``.
+
+    ``parametrisation="scale"``: ``centres`` is the scale matrix ``S`` of ``scipy.stats.wishart``
+    and ``scipy.stats.invwishart``: ``Sigma = S^{1/2} (X X^T)^{+-1} S^{1/2}``, of mean ``df S``
+    (Wishart) or ``S / (df - p - 1)`` (inverse Wishart, defined for ``df > p + 1``); the samples
+    exist for any ``df >= p``. The same draws, rescaled.
 
     centres : (..., p, p) -> samples : (n_samples, ..., p, p)
     """
+    assert parametrisation in ("mean", "scale"), f"unknown parametrisation {parametrisation!r}"
+    normalise = parametrisation == "mean"
     p = centres.shape[-1]
     shape = (n_samples, *centres.shape[:-2], p, df)
     x = torch.randn(shape, dtype=centres.dtype, generator=generator)
     scatter = x @ x.mT
     if inverse:
-        assert df > p + 1, "inverse Wishart mean needs df > p + 1"
-        white = (df - p - 1) * torch.linalg.inv(scatter)
+        assert df > p + 1 or (not normalise and df >= p), "inverse Wishart mean needs df > p + 1"
+        white = torch.linalg.inv(scatter)
+        if normalise:
+            white = (df - p - 1) * white
     else:
         assert df >= p, "Wishart samples are SPD only for df >= p"
-        white = scatter / df
+        white = scatter / df if normalise else scatter
     centres_sqrtm = sqrtm_SPD(centres)[0]
     return centres_sqrtm @ white @ centres_sqrtm
+
+
+def sample_isospectral(
+    centres: torch.Tensor,
+    n_samples: int,
+    generator: torch.Generator,
+    blocks: list[int] | None = None,
+) -> torch.Tensor:
+    """
+    SPD samples with the spectrum of ``centres`` and random eigenvectors: ``Sigma = Q G Q^T``.
+
+    ``Q`` is drawn from the Haar distribution on O(p) (``blocks=None``), or on the block-diagonal
+    subgroup ``diag(Q_1, ..., Q_k)`` with independent Haar ``Q_j`` of sizes ``blocks``. Every
+    sample has exactly the eigenvalues of its centre; with a single block its arithmetic mean is
+    ``tr(G) / p I``, not ``G``.
+
+    centres : (..., p, p) -> samples : (n_samples, ..., p, p)
+    """
+    p = centres.shape[-1]
+    blocks = [p] if blocks is None else list(blocks)
+    assert sum(blocks) == p and min(blocks) > 0, "blocks must be positive sizes summing to p"
+    shape = (n_samples, *centres.shape[:-2])
+    rotation = torch.zeros((*shape, p, p), dtype=centres.dtype)
+    start = 0
+    for size in blocks:
+        z = torch.randn((*shape, size, size), dtype=centres.dtype, generator=generator)
+        q, r = torch.linalg.qr(z)  # Haar: signs of the diagonal of r moved to q
+        q = q * torch.sign(r.diagonal(dim1=-2, dim2=-1))[..., None, :]
+        rotation[..., start:start + size, start:start + size] = q
+        start += size
+    samples = rotation @ centres @ rotation.mT
+    return (samples + samples.mT) / 2
+
+
+def generate_eigenvalues(
+    matrix_size: int,
+    max_value: float,
+    conditioning: float,
+    mode: Literal["constant", "linspace", "geomspace"] = "geomspace",
+    n_discriminant: int = 2,
+    discriminant_position: Literal["large", "small", "mixed"] = "large",
+    class_idx: int = 0,
+    class_separation_ratio: float = 0.01,
+) -> np.ndarray:
+    """
+    Eigenvalue profile of class ``class_idx``, in descending order.
+
+    The profile spans ``[max_value / conditioning, max_value]``: ``"geomspace"`` or
+    ``"linspace"`` spacing, or ``"constant"`` (``n_discriminant`` eigenvalues at the maximum, the
+    others at the minimum). For class ``c``, ``n_discriminant`` eigenvalues, at the large end, the
+    small end or both (``discriminant_position``), are multiplied by
+    ``(1 + class_separation_ratio) ** c``.
+    """
+    min_value = max_value / conditioning
+
+    if mode == "constant":
+        eigenvalues = np.full(matrix_size, min_value)
+        eigenvalues[:n_discriminant] = max_value
+    elif mode == "linspace":
+        eigenvalues = np.linspace(max_value, min_value, matrix_size)
+    elif mode == "geomspace":
+        eigenvalues = np.geomspace(max_value, min_value, matrix_size)
+    else:
+        raise ValueError(f"Unknown eigenvalue mode: {mode}")
+
+    # Apply class-specific perturbation to discriminant eigenvalues
+    if class_idx > 0:
+        multiplier = (1 + class_separation_ratio) ** class_idx
+
+        if discriminant_position == "large":
+            eigenvalues[:n_discriminant] *= multiplier
+        elif discriminant_position == "small":
+            eigenvalues[-n_discriminant:] *= multiplier
+        elif discriminant_position == "mixed":
+            n_large = n_discriminant // 2
+            n_small = n_discriminant - n_large
+            eigenvalues[:n_large] *= multiplier
+            if n_small > 0:
+                eigenvalues[-n_small:] *= multiplier
+        else:
+            raise ValueError(f"Unknown discriminant_position: {discriminant_position}")
+
+    return eigenvalues
+
+
+def spectral_centres(
+    n_features: int,
+    n_classes: int,
+    max_value: float = 100.0,
+    conditioning: float = 100.0,
+    mode: Literal["constant", "linspace", "geomspace"] = "geomspace",
+    n_discriminant: int = 2,
+    discriminant_position: Literal["large", "small", "mixed"] = "large",
+    class_separation_ratio: float = 0.01,
+) -> torch.Tensor:
+    """Diagonal class centres ``diag(lambda_c)``, ``lambda_c`` from :func:`generate_eigenvalues`.
+
+    -> (n_classes, p, p) float64
+    """
+    return torch.stack([
+        torch.diag(torch.from_numpy(generate_eigenvalues(
+            n_features, max_value, conditioning, mode, n_discriminant, discriminant_position,
+            class_idx=c, class_separation_ratio=class_separation_ratio)))
+        for c in range(n_classes)
+    ])
+
+
+def perturbed_centres(
+    n_features: int,
+    n_classes: int,
+    conditioning: float = 100.0,
+    perturbation_strength: float = 0.25,
+    seed: int = 42,
+) -> torch.Tensor:
+    """Class centres ``B + s ||B||_F P_c / ||P_c||_F`` around a shared random SPD matrix ``B``.
+
+    ``B = random_SPD(p, conditioning)`` (seed ``seed``) and ``P_c = random_SPD(p, 5)`` (seed
+    ``seed + c + 1000``), ``s`` = ``perturbation_strength``; ``1e-6 I`` is added. These are the
+    scale matrices of the former ``WishartGenerator``, bit for bit.
+
+    -> (n_classes, p, p) float64
+    """
+    generator = torch.Generator().manual_seed(seed)
+    base = random_SPD(n_features=n_features, n_matrices=1, cond=conditioning, dtype=torch.float64,
+                      generator=generator).numpy()
+    if base.ndim == 3:
+        base = base[0]
+    centres = []
+    for c in range(n_classes):
+        generator = torch.Generator().manual_seed(seed + c + 1000)
+        pert = random_SPD(n_features=n_features, n_matrices=1, cond=5.0, dtype=torch.float64,
+                          generator=generator).numpy()
+        if pert.ndim == 3:
+            pert = pert[0]
+        pert = pert / np.linalg.norm(pert, "fro")
+        pert = pert * np.linalg.norm(base, "fro") * perturbation_strength
+        perturbed = base + pert
+        perturbed = (perturbed + perturbed.T) / 2
+        perturbed += np.eye(n_features) * 1e-6
+        centres.append(perturbed)
+    return torch.from_numpy(np.array(centres))
+
+
+_CENTRES = {"spectral": spectral_centres, "perturbed": perturbed_centres}
 
 
 def wishart_log_det_bias(p: int, df: int) -> float:
@@ -265,10 +444,12 @@ def _step_distance(config: SeriesConfig) -> float:
     return config.trajectory_norm / (config.n_steps - 1) if config.n_steps > 1 else 0.0
 
 
-def _n_over_p(config: SeriesConfig) -> float | list[float]:
+def _n_over_p(config: SeriesConfig) -> float | list[float] | None:
     """Observations per token over p: ``n_obs / p``, or ``df / p`` for Wishart draws (a Wishart
     draw with df degrees of freedom is the SCM of df observations of known mean)."""
     p = config.n_features
+    if config.distribution == "isospectral":
+        return None
     n = config.n_obs if config.token_estimator is not None else config.df
     return [k / p for k in n] if isinstance(n, list | tuple) else n / p
 
@@ -278,7 +459,9 @@ def _check_config(config: SeriesConfig) -> None:
     p, n_classes = config.n_features, config.n_classes
     choices = {"class_layout": ("plane", "orthogonal"), "trajectory": ("geodesic", "random_walk"),
                "ill_conditioned_by": ("token", "series"), "mask_mode": (None, "random", "truncate"),
-               "token_estimator": (None, *ESTIMATORS)}
+               "token_estimator": (None, *ESTIMATORS),
+               "distribution": ("wishart", "inverse_wishart", "isospectral"),
+               "class_centres": ("tangent", *_CENTRES)}
     for name, allowed in choices.items():
         if getattr(config, name) not in allowed:
             raise ValueError(f"{name} must be one of {allowed}, got {getattr(config, name)!r}")
@@ -309,6 +492,25 @@ def _check_config(config: SeriesConfig) -> None:
         if config.distribution != "wishart" or config.match_log_det:
             raise ValueError("token_estimator replaces the Wishart draws: distribution and "
                              "match_log_det do not apply")
+    if config.match_log_det and config.distribution != "wishart":
+        raise ValueError("match_log_det is defined for Wishart samples")
+    if config.isospectral_blocks is not None:
+        blocks = config.isospectral_blocks
+        if config.distribution != "isospectral" or sum(blocks) != p or min(blocks) < 1:
+            raise ValueError("isospectral_blocks: positive block sizes summing to p, with "
+                             "distribution='isospectral'")
+    if config.class_centres == "tangent":
+        if config.centre_options:
+            raise ValueError("centre_options needs class_centres='spectral' or 'perturbed'")
+    else:
+        tangent_only = {"n_steps": config.n_steps != 1, "scenario": config.scenario != "static",
+                        "target": config.target != "class", "class_layout": config.class_layout != "plane",
+                        "class_angles": config.class_angles is not None,
+                        "tangent_noise_std": any(std != 0 for std in config.per_class("tangent_noise_std"))}
+        if any(tangent_only.values()):
+            raise ValueError(f"class_centres={config.class_centres!r} builds i.i.d. class centres "
+                             f"(n_steps=1, static scenario, class target): "
+                             f"{[k for k, v in tangent_only.items() if v]} do not apply")
     for name in ("noise_fraction", "ill_conditioned_fraction", "mask_fraction"):
         if not 0 <= getattr(config, name) <= 1:
             raise ValueError(f"{name} must be in [0, 1]")
@@ -352,7 +554,9 @@ def _transport(config: SeriesConfig, tangent_g0: torch.Tensor, g0: torch.Tensor,
 
 def _sample_tokens(config: SeriesConfig, centres: torch.Tensor, df: int, n_obs: int | None, n_samples: int,
                    generator: torch.Generator, estimator_generator: torch.Generator) -> torch.Tensor:
-    """Wishart draws (default) or estimated covariances (``token_estimator``) around ``centres``."""
+    """Wishart draws (default), isospectral draws, or estimated covariances (``token_estimator``)."""
+    if config.distribution == "isospectral":
+        return sample_isospectral(centres, n_samples, generator, config.isospectral_blocks)
     if config.token_estimator is None:
         return sample_wishart(centres, df, n_samples, generator,
                               inverse=config.distribution == "inverse_wishart")
@@ -419,6 +623,8 @@ def _generate(config: SeriesConfig, n_series_per_class: int) -> SeriesData:
     dtype = torch.float64
     generator = torch.Generator().manual_seed(config.seed)
     estimator_generator = _stream(config, "estimator")
+    if config.class_centres != "tangent":
+        return _iid_series(config, n_series_per_class, generator, estimator_generator)
 
     # 1. trajectory G(t) along the geodesic G(0) -> Exp_{G(0)}(v), or a random walk from G(0)
     g0 = random_SPD(p, cond=config.g0_cond, dtype=dtype, generator=generator)
@@ -482,7 +688,31 @@ def _generate(config: SeriesConfig, n_series_per_class: int) -> SeriesData:
     # G_i(t) = Exp_{G(t)}(u_i(t)): SPD for any tangent vector, noise included
     centres = affine_invariant_exp(trajectory, tangent)
 
-    # 3. Wishart (or inverse Wishart) samples around each G_i(t), or estimated covariances
+    # 3. tokens around each G_i(t)
+    radius = class_coords.norm(dim=-1).amax(dim=-1)
+    return _sample_classes(config, n_series_per_class, trajectory, centres, radius, generator, estimator_generator)
+
+
+def _iid_series(config: SeriesConfig, n_series_per_class: int, generator: torch.Generator,
+                estimator_generator: torch.Generator) -> SeriesData:
+    """i.i.d. class centres (``class_centres`` "spectral" or "perturbed"), a single step.
+
+    The trajectory is the affine-invariant mean of the class centres.
+    """
+    options = dict(config.centre_options)
+    if config.class_centres == "perturbed":
+        options.setdefault("seed", config.seed)
+    centres = _CENTRES[config.class_centres](config.n_features, config.n_classes, **options)[:, None]
+    trajectory = affine_invariant_mean(centres[:, 0], n_iterations=50)[None]  # (1, p, p)
+    radius = affine_invariant_distance(trajectory[None], centres)[:, 0]
+    return _sample_classes(config, n_series_per_class, trajectory, centres, radius, generator, estimator_generator)
+
+
+def _sample_classes(config: SeriesConfig, n_series_per_class: int, trajectory: torch.Tensor,
+                    centres: torch.Tensor, radius: torch.Tensor, generator: torch.Generator,
+                    estimator_generator: torch.Generator) -> SeriesData:
+    """Tokens of every class around its centres G_i(t) (N, T, p, p): ``n_series_per_class`` each."""
+    p = config.n_features
     data, labels = [], []
     for i, (df, n_obs) in enumerate(zip(config.df_per_class(), config.per_class("n_obs"), strict=True)):
         samples = _sample_tokens(config, centres[i], df, n_obs, n_series_per_class, generator,
@@ -494,7 +724,7 @@ def _generate(config: SeriesConfig, n_series_per_class: int) -> SeriesData:
         labels.append(torch.full((n_series_per_class,), i))
     info = {
         "step_distance": _step_distance(config),
-        "class_radius": class_coords.norm(dim=-1).amax(dim=-1),
+        "class_radius": radius,
         "n_over_p": _n_over_p(config),
     }
     return SeriesData(torch.cat(data), torch.cat(labels), trajectory, centres, info)

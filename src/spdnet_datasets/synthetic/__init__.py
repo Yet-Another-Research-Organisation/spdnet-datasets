@@ -20,11 +20,10 @@ _EXPORTS = {
     'list_grid_info': 'config',
     'list_experiment_sets': 'config',
 
-    # Generators
+    # Former i.i.d. generators (deprecated wrappers of generate_series)
     'ScaleMatrixGeneratorDiagonal': 'data_generator',
     'ScaleMatrixGeneratorBlock': 'data_generator',
     'WishartGenerator': 'data_generator',
-    'generate_eigenvalues': 'data_generator',
     'shuffle_data': 'data_generator',
 
     # Dataset
@@ -37,6 +36,10 @@ _EXPORTS = {
     'generate_series': 'series',
     'sample_wishart': 'series',
     'sample_covariance': 'series',
+    'sample_isospectral': 'series',
+    'generate_eigenvalues': 'series',
+    'spectral_centres': 'series',
+    'perturbed_centres': 'series',
     'validate_series': 'series',
 }
 
