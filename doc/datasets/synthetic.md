@@ -6,54 +6,30 @@ are known, to study what a network or a batch normalization can separate.
 ```{dataset-preview} synthetic
 ```
 
-## Generators
+## One generator
 
-`ScaleMatrixGeneratorDiagonal`
-: Each class has its own spectrum $\lambda^{(c)}$; a sample is
-  $X = Q \operatorname{diag}(\lambda^{(c)}) Q^\top$ with a random rotation $Q$
-  per sample. Classes differ only through their eigenvalues.
+All synthetic data come from one generator, `generate_series` (module
+`synthetic.series`), configured by a `SeriesConfig`. A dataset is a set of
+labelled series $(\Sigma_0, \dots, \Sigma_{T-1})$ of $p \times p$ SPD tokens;
+`n_steps=1` ($T = 1$) gives an i.i.d. covariance dataset. Every token is
+drawn in three stages, each with one code path:
 
-`ScaleMatrixGeneratorBlock`
-: Same, with block-structured matrices.
-
-`WishartGenerator`
-: Each class has a scale matrix $\Sigma_c$ (a shared random SPD matrix,
-  perturbed per class); samples are drawn from $\mathcal{W}(\Sigma_c, \nu)$
-  (`discriminant_position="large"`) or the inverse Wishart (`"small"`).
-
-## Controlling the spectrum
-
-`generate_eigenvalues` builds the spectrum of each class:
-
-- `max_value` and `conditioning` set the range
-  $[\lambda_{\max} / \kappa, \lambda_{\max}]$;
-- `mode` spaces the eigenvalues: `"geomspace"`, `"linspace"`, or
-  `"constant"` (`n_discriminant` eigenvalues at the maximum, the others at the
-  minimum);
-- `n_discriminant` eigenvalues, at the large end, the small end or both
-  (`discriminant_position`), are multiplied by
-  $(1 + \texttt{class\_separation\_ratio})^{c}$ for class $c$.
-
-```python
-from spdnet_datasets.synthetic import ScaleMatrixGeneratorDiagonal, SimulationDataset
-
-generator = ScaleMatrixGeneratorDiagonal(matrix_size=16, n_classes=3, seed=42)
-data, labels, info = generator.generate_data(
-    n_samples_per_class=120, max_value=100.0, conditioning=100.0,
-    mode="geomspace", n_discriminant=2, discriminant_position="small",
-)
-dataset = SimulationDataset(data, labels)
-```
-
-`ExperimentConfig` and the grids of `synthetic.config` (`GRID_REGISTRY`,
-`get_configs_for_grid`) describe the parameter sweeps of the batch
-normalization study.
+1. **Class centres** $G_i(t)$: built in the tangent space of a trajectory
+   $G(t)$ (`class_centres="tangent"`, the default, below), or, for $T = 1$,
+   from eigenvalue profiles (`"spectral"`) or from perturbations of a random
+   SPD matrix (`"perturbed"`), see [I.i.d. datasets](#iid-datasets).
+2. **Token distribution** around $G_i(t)$ (`distribution`): Wishart or
+   inverse Wishart of arithmetic mean $G_i(t)$, isospectral (the spectrum of
+   $G_i(t)$, random eigenvectors), or a covariance estimated from Gaussian
+   observations (`token_estimator`). Per-class dispersion: `df`, `n_obs` and
+   `tangent_noise_std` take one value per class.
+3. **Corruptions**: additive noise, ill-conditioned tokens, masking.
 
 ## Covariance series
 
-`generate_series` (module `synthetic.series`) draws labelled series
-$(\Sigma_0, \dots, \Sigma_{T-1})$ of $p \times p$ SPD tokens, for sequence
-models. Geometry is affine-invariant; tangent vectors at $G$ are written in
+With the default `class_centres="tangent"`, `generate_series` draws
+labelled series $(\Sigma_0, \dots, \Sigma_{T-1})$ for sequence models.
+Geometry is affine-invariant; tangent vectors at $G$ are written in
 orthonormal coordinates $\varphi_G$ of dimension $d = p(p+1)/2$, so that
 $\|u\| = d_{AI}(G, \operatorname{Exp}_G(u))$.
 
@@ -68,7 +44,10 @@ $\|u\| = d_{AI}(G, \operatorname{Exp}_G(u))$.
 3. **Tokens.** $\Sigma_t$ is drawn around $G_i(t)$, by default from a Wishart
    distribution of arithmetic mean $G_i(t)$,
    $\Sigma = G^{1/2} (X X^\top / \nu)\, G^{1/2}$ with $X \in \mathbb{R}^{p \times \nu}$
-   standard Gaussian ($\nu$ = `df`), or the inverse Wishart.
+   standard Gaussian ($\nu$ = `df`), that is $\mathcal{W}(G/\nu, \nu)$, or the
+   inverse Wishart of the same mean,
+   $\Sigma = (\nu - p - 1)\, G^{1/2} (X X^\top)^{-1} G^{1/2}$ ($\nu > p + 1$).
+   Both are drawn by `sample_wishart`, the only Wishart sampler of the package.
 
 `scenario` sets how the class is carried (`"static"`, `"rotating"`: only the
 direction of rotation of $u_i(t)$ tells the class, `"per_position"`: a new class
@@ -185,7 +164,82 @@ token of the uncorrupted dataset with the same seed.
   `False` there. `validate_series` reports the masked fraction and leaves the
   masked tokens out of the dispersion and of the condition numbers.
 
-The i.i.d. generators above (`WishartGenerator` in particular) and
-`generate_series` both draw Wishart matrices, but they do not share code:
-`WishartGenerator` uses scipy with one random scale matrix per class, without
-time axis.
+(iid-datasets)=
+## I.i.d. datasets
+
+With `n_steps=1`, `class_centres` replaces the tangent construction of the
+class centres (step 2 above) by an i.i.d. one, with its parameters in
+`centre_options`; the other options (token distribution, per-class `df`,
+corruptions) are unchanged. These constructions have no time axis: they need
+`n_steps=1`, the static scenario and class targets. The reported trajectory
+$G(0)$ is the affine-invariant mean of the class centres.
+
+`class_centres="spectral"` (`spectral_centres`)
+: $G_c = \operatorname{diag}(\lambda^{(c)})$. `generate_eigenvalues` builds
+  the profile: `max_value` and `conditioning` set the range
+  $[\lambda_{\max} / \kappa, \lambda_{\max}]$, `mode` spaces the eigenvalues
+  (`"geomspace"`, `"linspace"`, or `"constant"`: `n_discriminant` eigenvalues
+  at the maximum, the others at the minimum), and `n_discriminant`
+  eigenvalues, at the large end, the small end or both
+  (`discriminant_position`), are multiplied by
+  $(1 + \texttt{class\_separation\_ratio})^{c}$ for class $c$.
+
+`class_centres="perturbed"` (`perturbed_centres`)
+: $G_c = B + s\,\|B\|_F\, P_c / \|P_c\|_F + 10^{-6} I$, with
+  $B$ = `random_SPD(p, conditioning)`, $P_c$ = `random_SPD(p, 5)` and
+  $s$ = `perturbation_strength`; the seed of $B$ is `seed` (that of the
+  configuration by default) and that of $P_c$ is `seed + c + 1000`.
+
+`distribution="isospectral"`, `isospectral_blocks`
+: $\Sigma = Q\, G_i\, Q^\top$ with $Q$ drawn per token from the Haar
+  distribution on $O(p)$, or on the block-diagonal subgroup
+  $\operatorname{diag}(Q_1, \dots, Q_k)$ with blocks of sizes
+  `isospectral_blocks`. Every token has exactly the spectrum of its centre,
+  so that the class can only be read from the eigenvalues; the arithmetic mean
+  is $\tfrac{\operatorname{tr} G_i}{p} I$ (one block), not $G_i$. `df` is not
+  used. It applies to any centres, but its natural use is with spectral
+  centres.
+
+```python
+from spdnet_datasets.synthetic import SeriesConfig, generate_series
+
+config = SeriesConfig(
+    n_features=16, n_classes=3, n_steps=1, class_centres="spectral",
+    centre_options={"max_value": 100.0, "conditioning": 100.0, "n_discriminant": 2,
+                    "discriminant_position": "small"},
+    distribution="isospectral",
+)
+series = generate_series(config, n_series_per_class=120)
+data, labels = series.data[:, 0], series.labels   # (360, 16, 16), (360,)
+```
+
+`SimulationDataset` and `create_dataloaders` of `synthetic.dataset` wrap such
+arrays in a PyTorch dataset and train / validation / test loaders;
+`ExperimentConfig` and the grids of `synthetic.config` (`GRID_REGISTRY`,
+`EXPERIMENT_SETS`, `get_configs_for_grid`) describe the parameter sweeps of
+the batch normalization study.
+
+### Former generators (deprecated)
+
+The classes of `synthetic.data_generator` are thin wrappers of
+`generate_series` with `n_steps=1`; they warn with a `DeprecationWarning`,
+keep their signatures and `info` dictionaries, and draw from the same
+distributions as before, though not the same numbers (their random streams
+were numpy and scipy, they are now torch).
+
+| former class | `SeriesConfig` |
+|---|---|
+| `ScaleMatrixGeneratorDiagonal` | `class_centres="spectral"`, `distribution="isospectral"` |
+| `ScaleMatrixGeneratorBlock` | the same with `isospectral_blocks=[p // 2, p - p // 2]`, then $\Sigma \leftarrow R \Sigma R^\top$ with a Haar rotation $R$ drawn once per generator |
+| `WishartGenerator` | `class_centres="perturbed"`, `distribution="wishart"` (`discriminant_position="large"`) or `"inverse_wishart"` (`"small"`), output times $\nu$ or divided by $\nu - p - 1$ |
+
+The last column reflects the parametrisation: `generate_series` draws tokens
+of arithmetic mean $G_i$, $\Sigma = G^{1/2} (X X^\top / \nu)\, G^{1/2}$ for
+the Wishart, whereas `WishartGenerator` returned the draws of
+`scipy.stats.wishart(df, scale)` and `invwishart(df, scale)`, of means
+$\nu S$ and $S / (\nu - p - 1)$. `sample_wishart(..., parametrisation="scale")`
+draws in that parametrisation, which `WishartGenerator` uses for the inverse
+Wishart with $\nu \in \{p, p + 1\}$, whose mean does not exist.
+`WishartGenerator._generate_scales` returns `perturbed_centres` bit for bit
+and leaves the global torch seed as before. `generate_eigenvalues` and
+`shuffle_data` stay importable from `synthetic.data_generator` without warning.

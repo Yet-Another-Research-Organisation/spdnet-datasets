@@ -57,7 +57,8 @@ Most datasets support two modes: `'cov'` (pre-computed covariance matrices) and 
 ### Synthetic data (`synthetic/`)
 
 - **`config.py`** — `ExperimentConfig` dataclass with parameter grids and presets for systematic experiments.
-- **`data_generator.py`** — Three SPD matrix generation strategies: `ScaleMatrixGeneratorDiagonal`, `ScaleMatrixGeneratorBlock`, `WishartGenerator`.
+- **`series.py`** — The single generator, `generate_series(SeriesConfig)`: covariance series, and i.i.d. datasets with `n_steps=1` (`class_centres`, `distribution="isospectral"`).
+- **`data_generator.py`** — Deprecated thin wrappers of `generate_series`: `ScaleMatrixGeneratorDiagonal`, `ScaleMatrixGeneratorBlock`, `WishartGenerator`.
 - **`dataset.py`** — `SimulationDataset` wraps generated data as a PyTorch `Dataset`.
 
 ### Covariance estimation (`estimator/`)

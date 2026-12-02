@@ -386,12 +386,13 @@ def moabb():
 
 
 def synthetic():
-    from spdnet_datasets.synthetic.data_generator import WishartGenerator
+    from spdnet_datasets.synthetic import SeriesConfig, generate_series
 
-    gen = WishartGenerator(matrix_size=16, n_classes=4, seed=0)
-    data, labels, _ = gen.generate_data(n_samples_per_class=1, conditioning=50.0, df=40,
-                                        discriminant_position="large")
-    return [("corr", _corr(c), f"Wishart, class {int(k)}") for c, k in zip(data, labels, strict=True)]
+    config = SeriesConfig(n_features=16, n_classes=4, n_steps=1, df=40, class_centres="perturbed",
+                          centre_options={"conditioning": 50.0})
+    series = generate_series(config, n_series_per_class=1)
+    return [("corr", _corr(c.numpy()), f"Wishart, class {int(k)}")
+            for c, k in zip(series.data[:, 0], series.labels, strict=True)]
 
 
 PREVIEWS = {f.__name__: f for f in (

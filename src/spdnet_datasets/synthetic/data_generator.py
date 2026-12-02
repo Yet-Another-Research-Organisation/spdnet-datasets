@@ -1,92 +1,36 @@
 """
-Data generators for SPD matrix classification experiments.
+Former i.i.d. generators of SPD classification datasets, now thin wrappers of the series generator.
 
-Provides three generation strategies:
-1. ScaleMatrixGeneratorDiagonal: Direct diagonal eigenvalue control with rotation.
-2. ScaleMatrixGeneratorBlock: Block-structured SPD matrices.
-3. WishartGenerator: Wishart / Inverse-Wishart with random SPD scale matrices.
+The three classes below are deprecated: each builds a :class:`~spdnet_datasets.synthetic.series.SeriesConfig`
+with ``n_steps=1`` and calls :func:`~spdnet_datasets.synthetic.series.generate_series`, so that all
+synthetic data share one sampling code path. They keep their signatures, the ``info`` dictionaries
+and the distribution of their outputs, but not the exact draws (numpy / scipy random streams before,
+torch now):
+
+- ``ScaleMatrixGeneratorDiagonal``: ``class_centres="spectral"``, ``distribution="isospectral"``;
+- ``ScaleMatrixGeneratorBlock``: the same with ``isospectral_blocks=[p // 2, p - p // 2]``, then a
+  fixed random rotation of the whole dataset;
+- ``WishartGenerator``: ``class_centres="perturbed"``, Wishart or inverse Wishart draws rescaled to
+  the scale parametrisation of ``scipy.stats.wishart`` / ``invwishart``.
+
+``generate_eigenvalues`` now lives in :mod:`spdnet_datasets.synthetic.series`; ``shuffle_data`` is
+unchanged.
 """
 
-import sys
-from pathlib import Path
+import warnings
 from typing import Literal
 
 import numpy as np
 import torch
-from scipy.stats import invwishart, ortho_group, wishart
 
-# Import random_SPD from the spdnet submodule
-sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "spdnet" / "src"))
-from yetanotherspdnet.random.spd import random_SPD
+from .series import (
+    SeriesConfig,
+    generate_eigenvalues,
+    generate_series,
+    perturbed_centres,
+    sample_wishart,
+)
 
-# =============================================================================
-# Eigenvalue generation
-# =============================================================================
-
-def generate_eigenvalues(
-    matrix_size: int,
-    max_value: float,
-    conditioning: float,
-    mode: Literal["constant", "linspace", "geomspace"] = "geomspace",
-    n_discriminant: int = 2,
-    discriminant_position: Literal["large", "small", "mixed"] = "large",
-    class_idx: int = 0,
-    class_separation_ratio: float = 0.01,
-) -> np.ndarray:
-    """
-    Generate an eigenvalue vector for a given class.
-
-    Args:
-        matrix_size: Number of eigenvalues.
-        max_value: Maximum eigenvalue.
-        conditioning: Ratio max / min eigenvalue.
-        mode: Distribution of eigenvalues:
-            - 'constant': n_discriminant at max, rest at max/conditioning
-            - 'linspace': linearly spaced from max/conditioning to max
-            - 'geomspace': geometrically spaced from max/conditioning to max
-        n_discriminant: Number of discriminant eigenvalues.
-        discriminant_position: Which eigenvalues to modify for class separation.
-        class_idx: Class index (0-based).
-        class_separation_ratio: Multiplicative ratio per class.
-
-    Returns:
-        Eigenvalue array in descending order.
-    """
-    min_value = max_value / conditioning
-
-    if mode == "constant":
-        eigenvalues = np.full(matrix_size, min_value)
-        eigenvalues[:n_discriminant] = max_value
-    elif mode == "linspace":
-        eigenvalues = np.linspace(max_value, min_value, matrix_size)
-    elif mode == "geomspace":
-        eigenvalues = np.geomspace(max_value, min_value, matrix_size)
-    else:
-        raise ValueError(f"Unknown eigenvalue mode: {mode}")
-
-    # Apply class-specific perturbation to discriminant eigenvalues
-    if class_idx > 0:
-        multiplier = (1 + class_separation_ratio) ** class_idx
-
-        if discriminant_position == "large":
-            eigenvalues[:n_discriminant] *= multiplier
-        elif discriminant_position == "small":
-            eigenvalues[-n_discriminant:] *= multiplier
-        elif discriminant_position == "mixed":
-            n_large = n_discriminant // 2
-            n_small = n_discriminant - n_large
-            eigenvalues[:n_large] *= multiplier
-            if n_small > 0:
-                eigenvalues[-n_small:] *= multiplier
-        else:
-            raise ValueError(f"Unknown discriminant_position: {discriminant_position}")
-
-    return eigenvalues
-
-
-# =============================================================================
-# Utility
-# =============================================================================
 
 def shuffle_data(
     data: np.ndarray,
@@ -99,17 +43,30 @@ def shuffle_data(
     return data[perm], labels[perm]
 
 
-# =============================================================================
-# Scale matrix generator (diagonal)
-# =============================================================================
+def _deprecated(name: str, replacement: str) -> None:
+    warnings.warn(
+        f"{name} is deprecated; use generate_series(SeriesConfig(n_steps=1, {replacement}, ...)) "
+        "of spdnet_datasets.synthetic (same distribution, different random draws)",
+        DeprecationWarning,
+        stacklevel=3,
+    )
 
-class ScaleMatrixGeneratorDiagonal:
-    """
-    Generate SPD matrices from specified eigenvalues with random orthogonal rotation.
 
-    Each sample in a class shares the same eigenvalue spectrum;
-    variation comes from different random rotations per sample.
-    """
+def _draw_seed(rng: np.random.Generator) -> int:
+    """Seed of one call, drawn from the generator of the instance (new draws at every call)."""
+    return int(rng.integers(2**31))
+
+
+def _labels(n_classes: int, n_per_class: int) -> np.ndarray:
+    return np.repeat(np.arange(n_classes), n_per_class)
+
+
+class _SpectralGenerator:
+    """Isospectral samples around the diagonal centres of eigenvalue profiles."""
+
+    _name = ""
+    _info_name = ""
+    _replacement = 'class_centres="spectral", distribution="isospectral"'
 
     def __init__(
         self,
@@ -117,9 +74,19 @@ class ScaleMatrixGeneratorDiagonal:
         n_classes: int = 3,
         seed: int | None = None,
     ):
+        _deprecated(self._name, self._replacement)
         self.matrix_size = matrix_size
         self.n_classes = n_classes
         self.rng = np.random.default_rng(seed)
+
+    def _blocks(self) -> list[int] | None:
+        return None
+
+    def _rotate(self, data: np.ndarray) -> np.ndarray:
+        return data
+
+    def _extra_info(self) -> dict:
+        return {}
 
     def generate_data(
         self,
@@ -132,68 +99,67 @@ class ScaleMatrixGeneratorDiagonal:
         class_separation_ratio: float = 0.01,
     ) -> tuple[np.ndarray, np.ndarray, dict]:
         """
-        Generate a dataset of diagonal-based SPD matrices.
+        Samples of every class ``c``, of spectrum ``lambda_c`` (:func:`~spdnet_datasets.synthetic.series.generate_eigenvalues`).
 
         Returns:
             data: (n_samples, matrix_size, matrix_size)
             labels: (n_samples,)
             info: dict with generation parameters
         """
-        data_list = []
-        labels_list = []
-        eigenvalues_per_class = []
-
-        for class_idx in range(self.n_classes):
-            eigenvalues = generate_eigenvalues(
-                matrix_size=self.matrix_size,
-                max_value=max_value,
-                conditioning=conditioning,
-                mode=mode,
-                n_discriminant=n_discriminant,
-                discriminant_position=discriminant_position,
-                class_idx=class_idx,
-                class_separation_ratio=class_separation_ratio,
-            )
-            eigenvalues_per_class.append(eigenvalues.copy())
-
-            samples = np.zeros((n_samples_per_class, self.matrix_size, self.matrix_size))
-            for i in range(n_samples_per_class):
-                Q = ortho_group.rvs(self.matrix_size, random_state=self.rng)
-                samples[i] = Q @ np.diag(eigenvalues) @ Q.T
-
-            data_list.append(samples)
-            labels_list.append(np.full(n_samples_per_class, class_idx))
-
-        data = np.concatenate(data_list, axis=0)
-        labels = np.concatenate(labels_list, axis=0)
-
+        options = {"max_value": max_value, "conditioning": conditioning, "mode": mode,
+                   "n_discriminant": n_discriminant, "discriminant_position": discriminant_position,
+                   "class_separation_ratio": class_separation_ratio}
+        config = SeriesConfig(n_features=self.matrix_size, n_classes=self.n_classes, n_steps=1,
+                              class_centres="spectral", centre_options=options,
+                              distribution="isospectral", isospectral_blocks=self._blocks(),
+                              seed=_draw_seed(self.rng))
+        data = self._rotate(generate_series(config, n_samples_per_class).data[:, 0].numpy())
+        eigenvalues_per_class = [
+            generate_eigenvalues(self.matrix_size, max_value, conditioning, mode, n_discriminant,
+                                 discriminant_position, class_idx=c,
+                                 class_separation_ratio=class_separation_ratio)
+            for c in range(self.n_classes)
+        ]
         info = {
-            "generator": "diagonal",
+            "generator": self._info_name,
             "matrix_size": self.matrix_size,
+            **self._extra_info(),
             "n_classes": self.n_classes,
             "n_samples_per_class": n_samples_per_class,
-            "max_value": max_value,
-            "conditioning": conditioning,
-            "mode": mode,
-            "n_discriminant": n_discriminant,
-            "discriminant_position": discriminant_position,
-            "class_separation_ratio": class_separation_ratio,
+            **options,
             "eigenvalues_per_class": eigenvalues_per_class,
         }
-        return data, labels, info
+        return data, _labels(self.n_classes, n_samples_per_class), info
 
 
-# =============================================================================
-# Scale matrix generator (block)
-# =============================================================================
-
-class ScaleMatrixGeneratorBlock:
+class ScaleMatrixGeneratorDiagonal(_SpectralGenerator):
     """
-    Generate SPD matrices with a two-block structure.
+    Deprecated: SPD matrices ``Q diag(lambda_c) Q^T`` with a Haar rotation ``Q`` per sample.
 
-    The matrix is split into two diagonal blocks (half each), each with its
-    own rotation, then a global rotation is applied.
+    Each sample of class ``c`` has the spectrum ``lambda_c`` exactly; the classes differ only
+    through their eigenvalues. Same distribution as ``generate_series(SeriesConfig(n_steps=1,
+    class_centres="spectral", distribution="isospectral", ...))``.
     """
+
+    _name = "ScaleMatrixGeneratorDiagonal"
+    _info_name = "diagonal"
+
+
+class ScaleMatrixGeneratorBlock(_SpectralGenerator):
+    """
+    Deprecated: SPD matrices ``R diag(Q_1 L_1 Q_1^T, Q_2 L_2 Q_2^T) R^T``.
+
+    ``L_1`` holds the ``p // 2`` largest eigenvalues of the class profile and ``L_2`` the others;
+    ``Q_1, Q_2`` are Haar rotations drawn per sample and ``R`` a Haar rotation drawn once, in the
+    constructor. Same distribution as ``generate_series(SeriesConfig(n_steps=1,
+    class_centres="spectral", distribution="isospectral", isospectral_blocks=[p // 2, p - p // 2],
+    ...))`` followed by the congruence by ``R``.
+    """
+
+    _name = "ScaleMatrixGeneratorBlock"
+    _info_name = "block"
+    _replacement = ('class_centres="spectral", distribution="isospectral", '
+                    "isospectral_blocks=[p // 2, p - p // 2]")
 
     def __init__(
         self,
@@ -201,99 +167,34 @@ class ScaleMatrixGeneratorBlock:
         n_classes: int = 3,
         seed: int | None = None,
     ):
-        self.matrix_size = matrix_size
+        super().__init__(matrix_size, n_classes, seed)
         self.block_size = matrix_size // 2
-        self.n_classes = n_classes
-        self.rng = np.random.default_rng(seed)
-        self._global_ortho = ortho_group.rvs(matrix_size, random_state=self.rng)
+        generator = torch.Generator().manual_seed(_draw_seed(self.rng))
+        z = torch.randn(matrix_size, matrix_size, dtype=torch.float64, generator=generator)
+        q, r = torch.linalg.qr(z)  # Haar rotation
+        self._global_ortho = (q * torch.sign(r.diagonal())).numpy()
 
-    def _generate_block(self, eigenvalues: np.ndarray) -> np.ndarray:
-        size = len(eigenvalues)
-        Q = ortho_group.rvs(size, random_state=self.rng)
-        return Q @ np.diag(eigenvalues) @ Q.T
+    def _blocks(self) -> list[int]:
+        return [self.block_size, self.matrix_size - self.block_size]
 
-    def generate_data(
-        self,
-        n_samples_per_class: int,
-        max_value: float,
-        conditioning: float,
-        mode: Literal["constant", "linspace", "geomspace"] = "geomspace",
-        n_discriminant: int = 2,
-        discriminant_position: Literal["large", "small", "mixed"] = "large",
-        class_separation_ratio: float = 0.01,
-    ) -> tuple[np.ndarray, np.ndarray, dict]:
-        """
-        Generate a dataset of block-structured SPD matrices.
+    def _rotate(self, data: np.ndarray) -> np.ndarray:
+        rotated = self._global_ortho @ data @ self._global_ortho.T
+        return (rotated + np.swapaxes(rotated, -1, -2)) / 2
 
-        Returns:
-            data, labels, info
-        """
-        data_list = []
-        labels_list = []
-        eigenvalues_per_class = []
+    def _extra_info(self) -> dict:
+        return {"block_size": self.block_size}
 
-        for class_idx in range(self.n_classes):
-            eigenvalues = generate_eigenvalues(
-                matrix_size=self.matrix_size,
-                max_value=max_value,
-                conditioning=conditioning,
-                mode=mode,
-                n_discriminant=n_discriminant,
-                discriminant_position=discriminant_position,
-                class_idx=class_idx,
-                class_separation_ratio=class_separation_ratio,
-            )
-            eigenvalues_per_class.append(eigenvalues.copy())
-
-            block1_eigvals = eigenvalues[: self.block_size]
-            block2_eigvals = eigenvalues[self.block_size :]
-
-            samples = np.zeros((n_samples_per_class, self.matrix_size, self.matrix_size))
-            for i in range(n_samples_per_class):
-                a1 = self._generate_block(block1_eigvals)
-                a2 = self._generate_block(block2_eigvals)
-                X = np.zeros((self.matrix_size, self.matrix_size))
-                X[: self.block_size, : self.block_size] = a1
-                X[self.block_size :, self.block_size :] = a2
-                X = self._global_ortho @ X @ self._global_ortho.T
-                samples[i] = (X + X.T) / 2
-
-            data_list.append(samples)
-            labels_list.append(np.full(n_samples_per_class, class_idx))
-
-        data = np.concatenate(data_list, axis=0)
-        labels = np.concatenate(labels_list, axis=0)
-
-        info = {
-            "generator": "block",
-            "matrix_size": self.matrix_size,
-            "block_size": self.block_size,
-            "n_classes": self.n_classes,
-            "n_samples_per_class": n_samples_per_class,
-            "max_value": max_value,
-            "conditioning": conditioning,
-            "mode": mode,
-            "n_discriminant": n_discriminant,
-            "discriminant_position": discriminant_position,
-            "class_separation_ratio": class_separation_ratio,
-            "eigenvalues_per_class": eigenvalues_per_class,
-        }
-        return data, labels, info
-
-
-# =============================================================================
-# Wishart / Inverse-Wishart generator (merged)
-# =============================================================================
 
 class WishartGenerator:
     """
-    Generate Wishart or Inverse-Wishart distributed SPD matrices.
+    Deprecated: Wishart or inverse Wishart samples around perturbed random scale matrices.
 
-    Uses random SPD matrices (via random_SPD) as scale matrices, with small
-    perturbations to create class separation.
-
-    - discriminant_position='large': sample from Wishart(df, scale)
-    - discriminant_position='small': sample from InverseWishart(df, scale)
+    The scale matrix ``S_c`` of class ``c`` is :func:`~spdnet_datasets.synthetic.series.perturbed_centres`
+    (bit for bit the former one). ``discriminant_position="small"``: ``W^{-1}(S_c, df)``, of mean
+    ``S_c / (df - p - 1)``; otherwise ``W(S_c, df)``, of mean ``df S_c`` (scipy parametrisation).
+    Same distribution as ``generate_series(SeriesConfig(n_steps=1, class_centres="perturbed",
+    ...))`` times ``df`` (Wishart) or ``1 / (df - p - 1)`` (inverse Wishart): the series generator
+    draws samples whose mean is the centre.
     """
 
     def __init__(
@@ -302,6 +203,7 @@ class WishartGenerator:
         n_classes: int = 3,
         seed: int = 42,
     ):
+        _deprecated("WishartGenerator", 'class_centres="perturbed"')
         self.matrix_size = matrix_size
         self.n_classes = n_classes
         self.seed = seed
@@ -313,49 +215,17 @@ class WishartGenerator:
         perturbation_strength: float = 0.25,
     ) -> np.ndarray:
         """
-        Generate per-class scale matrices by perturbing a shared base SPD matrix.
+        Per-class scale matrices: :func:`~spdnet_datasets.synthetic.series.perturbed_centres`.
+
+        As before, the global torch seed is left at ``seed + n_classes - 1 + 1000``.
 
         Returns:
             Array of shape (n_classes, matrix_size, matrix_size).
         """
-        torch.manual_seed(self.seed)
-        generator = torch.Generator().manual_seed(self.seed)
-
-        base_scale_torch = random_SPD(
-            n_features=self.matrix_size,
-            n_matrices=1,
-            cond=conditioning,
-            dtype=torch.float64,
-            generator=generator,
-        )
-        base_scale = base_scale_torch.numpy()
-        if base_scale.ndim == 3:
-            base_scale = base_scale[0]
-
-        scales = []
-        for i in range(self.n_classes):
-            torch.manual_seed(self.seed + i + 1000)
-            gen = torch.Generator().manual_seed(self.seed + i + 1000)
-            pert_torch = random_SPD(
-                n_features=self.matrix_size,
-                n_matrices=1,
-                cond=5.0,
-                dtype=torch.float64,
-                generator=gen,
-            )
-            pert = pert_torch.numpy()
-            if pert.ndim == 3:
-                pert = pert[0]
-
-            pert = pert / np.linalg.norm(pert, "fro")
-            pert = pert * np.linalg.norm(base_scale, "fro") * perturbation_strength
-
-            perturbed = base_scale + pert
-            perturbed = (perturbed + perturbed.T) / 2
-            perturbed += np.eye(self.matrix_size) * 1e-6
-            scales.append(perturbed)
-
-        return np.array(scales)
+        scales = perturbed_centres(self.matrix_size, self.n_classes, conditioning,
+                                   perturbation_strength, seed=self.seed).numpy()
+        torch.manual_seed(self.seed + self.n_classes - 1 + 1000)
+        return scales
 
     def generate_data(
         self,
@@ -371,40 +241,32 @@ class WishartGenerator:
         Args:
             n_samples_per_class: Number of samples per class.
             conditioning: Condition number for random SPD scale matrices.
-            df: Degrees of freedom (must be > matrix_size - 1).
-            discriminant_position: 'large' for Wishart, 'small' for Inverse-Wishart.
+            df: Degrees of freedom (an integer > matrix_size - 1).
+            discriminant_position: 'small' for Inverse-Wishart, Wishart otherwise.
             perturbation_strength: Strength of inter-class perturbations.
 
         Returns:
             data, labels, info
         """
-        assert df > self.matrix_size - 1, (
-            f"df ({df}) must be > matrix_size - 1 ({self.matrix_size - 1})"
-        )
-
-        scales = self._generate_scales(conditioning, perturbation_strength)
-
-        data_list = []
-        labels_list = []
-
-        for class_idx in range(self.n_classes):
-            if discriminant_position == "small":
-                samples = invwishart(df=df, scale=scales[class_idx]).rvs(
-                    size=n_samples_per_class, random_state=self.rng,
-                )
-            else:
-                samples = wishart(df=df, scale=scales[class_idx]).rvs(
-                    size=n_samples_per_class, random_state=self.rng,
-                )
-
-            if samples.ndim == 2:
-                samples = samples[np.newaxis, :]
-
-            data_list.append(samples)
-            labels_list.append(np.full(n_samples_per_class, class_idx))
-
-        data = np.concatenate(data_list, axis=0)
-        labels = np.concatenate(labels_list, axis=0)
+        p = self.matrix_size
+        assert df > p - 1, f"df ({df}) must be > matrix_size - 1 ({p - 1})"
+        inverse = discriminant_position == "small"
+        self._generate_scales(conditioning, perturbation_strength)  # global torch seed, as before
+        seed = _draw_seed(self.rng)
+        if not inverse or df > p + 1:  # series generator (mean = centre), rescaled to scipy's scale
+            options = {"conditioning": conditioning, "perturbation_strength": perturbation_strength,
+                       "seed": self.seed}
+            config = SeriesConfig(n_features=p, n_classes=self.n_classes, n_steps=1, df=df,
+                                  class_centres="perturbed", centre_options=options,
+                                  distribution="inverse_wishart" if inverse else "wishart", seed=seed)
+            data = generate_series(config, n_samples_per_class).data[:, 0]
+            data = data / (df - p - 1) if inverse else data * df
+        else:  # inverse Wishart with df in {p, p + 1} has no mean: scale parametrisation
+            scales = perturbed_centres(p, self.n_classes, conditioning, perturbation_strength, seed=self.seed)
+            generator = torch.Generator().manual_seed(seed)
+            data = torch.cat([sample_wishart(scale, df, n_samples_per_class, generator, inverse=True,
+                                             parametrisation="scale") for scale in scales])
+        data = data.numpy()
 
         # Eigenvalue statistics (sample first 30 matrices)
         eigvals_sample = np.array(
@@ -413,7 +275,7 @@ class WishartGenerator:
 
         info = {
             "generator": "wishart" if discriminant_position == "large" else "invwishart",
-            "matrix_size": self.matrix_size,
+            "matrix_size": p,
             "n_classes": self.n_classes,
             "n_samples_per_class": n_samples_per_class,
             "df": df,
@@ -425,4 +287,4 @@ class WishartGenerator:
             "eigenvalue_min": float(eigvals_sample.min()),
             "eigenvalue_max": float(eigvals_sample.max()),
         }
-        return data, labels, info
+        return data, _labels(self.n_classes, n_samples_per_class), info
