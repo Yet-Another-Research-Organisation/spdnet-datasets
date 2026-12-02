@@ -117,7 +117,7 @@ def fetch_gsoff(data_dir=None, cache_dir=None, keep=None, estimator="scm", force
     """
     root = dataset_path(DOMAIN, NAME, data_dir)
     if (root / SCENE).exists() and (root / GROUND_TRUTH).exists():
-        check_local(root, verify=verify, required=(SCENE, GROUND_TRUTH))  # MANIFEST_NAS.tsv
+        check_local(root, verify=verify, required=(SCENE, GROUND_TRUTH))  # manifest of the copy
     else:
         source = source_dir(
             NAME, root / "source",

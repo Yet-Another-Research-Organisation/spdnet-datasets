@@ -130,7 +130,7 @@ def fetch_esc50(data_dir=None, cache_dir=None, keep=None, estimator="scm", force
     force : bool
         Recompute every stage.
     verify : {"size", "md5", None}
-        Check of the local copy against ``MANIFEST_NAS.tsv``.
+        Check of the local copy against its manifest (``MANIFEST.tsv``).
     features : {"mfcc", "logmel"}
     n_mfcc, n_mels : int
         Number of MFCC (p for ``mfcc``) and of mel bands (p for ``logmel``).

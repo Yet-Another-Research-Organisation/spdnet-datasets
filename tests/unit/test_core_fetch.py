@@ -252,6 +252,61 @@ def test_verify_local_missing(tmp_path):
     assert F.verify_local(tmp_path).missing == ["a.npy"]
 
 
+@pytest.mark.parametrize("present, expected", [
+    ((), None),
+    (("MANIFEST_NAS.tsv",), "MANIFEST_NAS.tsv"),
+    (("MANIFEST.tsv",), "MANIFEST.tsv"),
+    (("MANIFEST.tsv", "MANIFEST_NAS.tsv"), "MANIFEST.tsv"),
+])
+def test_find_manifest_order(tmp_path, present, expected):
+    for name in present:
+        (tmp_path / name).write_text("path\tsize\tmtime\n")
+    found = F.find_manifest(tmp_path)
+    assert (found.name if found else None) == expected
+
+
+def test_verify_local_prefers_the_new_manifest(tmp_path):
+    _make_local_dataset(tmp_path)  # legacy MANIFEST_NAS.tsv, consistent with the files
+    assert F.verify_local(tmp_path).n_checked == 2
+    (tmp_path / "MANIFEST.tsv").write_text("path\tsize\tmtime\na.npy\t99\t2026-01-01\n")
+    assert F.verify_local(tmp_path).wrong_size == ["a.npy"]
+    rep = F.verify_local(tmp_path, manifest="MANIFEST_NAS.tsv")  # explicit name honoured
+    assert rep.n_checked == 2 and not rep.wrong_size
+
+
+def test_write_manifest_round_trip(tmp_path):
+    root = tmp_path / "copy"
+    (root / "sub").mkdir(parents=True)
+    (root / "b.npy").write_bytes(b"12345")
+    (root / "sub" / "a.npy").write_bytes(b"xy")
+    (root / "B.npy").write_bytes(b"z")
+    (root / ".hidden").write_bytes(b"h")
+    (root / "MANIFEST_NAS.tsv").write_text("path\tsize\tmtime\n")
+    out = F.write_manifest(root)
+    assert out == root / "MANIFEST.tsv" and F.find_manifest(root) == out
+    lines = out.read_text().splitlines()
+    assert lines[0] == "path\tsize\tmtime"
+    assert [ln.split("\t")[0] for ln in lines[1:]] == ["B.npy", "b.npy", "sub/a.npy"]
+    rep = F.verify_local(root, verify="size")
+    assert rep.n_checked == 3 and not (rep.missing or rep.wrong_size)
+    (root / "b.npy").write_bytes(b"1")
+    assert F.verify_local(root).wrong_size == ["b.npy"]
+
+
+def test_write_manifest_md5_and_out(tmp_path):
+    root = tmp_path / "copy"
+    root.mkdir()
+    (root / "a.npy").write_bytes(b"xy")
+    out = F.write_manifest(root, md5=True, out=tmp_path / "m" / "MANIFEST.tsv")
+    assert not (root / "MANIFEST.tsv").exists()
+    header, row = out.read_text().splitlines()
+    assert header == "path\tsize\tmtime\tmd5" and row.endswith(hashlib.md5(b"xy").hexdigest())
+    (root / "MANIFEST.tsv").write_text(out.read_text())
+    assert not F.verify_local(root, verify="md5").wrong_md5
+    (root / "a.npy").write_bytes(b"zz")
+    assert F.verify_local(root, verify="md5").wrong_md5 == ["a.npy"]
+
+
 def test_check_local_raises_or_warns(tmp_path):
     _make_local_dataset(tmp_path)
     assert F.check_local(tmp_path, verify="md5").n_checked == 2

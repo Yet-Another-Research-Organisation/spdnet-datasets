@@ -261,7 +261,7 @@ def fetch_ci4r(data_dir=None, cache_dir=None, keep=None, estimator=None, force=F
     estimator : str, optional
         Covariance estimator; default per mode (``DEFAULTS``).
     verify : {"size", "md5", None}
-        Check of the local copy against ``MANIFEST_NAS.tsv``.
+        Check of the local copy against its manifest (``MANIFEST.tsv``).
     mode : {"77GHz", "xethru"}
     band : float, optional
         Central fraction of the Doppler axis kept (default per mode).

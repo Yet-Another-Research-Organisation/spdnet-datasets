@@ -248,7 +248,7 @@ def fetch_cpazmal(data_dir=None, cache_dir=None, keep=None, estimator="scm", for
         See :func:`spdnet_datasets.core.fetch.run_pipeline`.
     estimator : {"scm", "ledoit_wolf", "tyler", "student"}
     verify : {"size", "md5", None}
-        Check of the local copy against ``MANIFEST_NAS.tsv``.
+        Check of the local copy against its manifest (``MANIFEST.tsv``).
     orbit : {"DSC", "ASC"}
     n_dates : int
         Number of dual-polarisation dates; ``p = 2 * n_dates``.

@@ -249,7 +249,7 @@ def fetch_ntu120(data_dir=None, cache_dir=None, keep=None, estimator="scm", forc
         At most ``limit`` sequences, evenly spread over the sorted file list.
     cache_dir, keep, estimator, force, verify
         See :func:`spdnet_datasets.audio.esc50.fetch_esc50`. ``verify`` checks
-        the 117 567 files of ``MANIFEST_NAS.tsv``; pass ``None`` to skip it.
+        the 117 567 files of the manifest (``MANIFEST.tsv``); pass ``None`` to skip it.
     archive : path or list of paths, optional
         Official skeleton zip(s) or folder(s), used when ``data_dir`` does not
         exist (see "Download" in the module docstring).

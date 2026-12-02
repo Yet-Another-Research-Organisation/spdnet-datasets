@@ -220,7 +220,7 @@ def fetch_mvdoppler(data_dir=None, cache_dir=None, keep=None, estimator="scm", f
     estimator : str
         Covariance estimator (``n/p = 4``: ``ledoit_wolf`` is better conditioned).
     verify : {"size", "md5", None}
-        Check of the local copy against ``MANIFEST_NAS.tsv``.
+        Check of the local copy against its manifest (``MANIFEST.tsv``).
     fold : int
         Official fold used as test set by ``splits["official"]``.
     limit : int, optional

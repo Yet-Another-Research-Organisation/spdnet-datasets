@@ -14,7 +14,8 @@ stage is never recomputed unless ``force=True``; a failure leaves the earlier
 stages untouched, so preprocessing can be replayed without downloading again.
 
 Datasets already on the machine (``data_dir`` read-only) are never modified:
-they are checked against their ``MANIFEST_NAS.tsv`` instead of downloaded.
+they are checked against their manifest (``MANIFEST.tsv``, see :func:`find_manifest`)
+instead of downloaded.
 
 ``keep`` selects what stays on disk once the covariances exist:
 
@@ -29,6 +30,7 @@ import csv
 import hashlib
 import http.client
 import json
+import os
 import shutil
 import time
 import urllib.error
@@ -204,16 +206,85 @@ def download(url, dest, checksum=None, algo="sha256", resume=True, timeout=60,
     return dest
 
 
-def verify_local(dataset_dir, manifest="MANIFEST_NAS.tsv", verify="size", required=()):
+MANIFEST = "MANIFEST.tsv"
+LEGACY_MANIFEST = "MANIFEST_NAS.tsv"  # name used by older copies
+
+
+def find_manifest(dataset_dir):
+    """Manifest of a local copy: ``MANIFEST.tsv``, else ``MANIFEST_NAS.tsv`` (older copies).
+
+    Returns ``None`` when the directory holds neither.
+    """
+    root = Path(dataset_dir)
+    for name in (MANIFEST, LEGACY_MANIFEST):
+        if (root / name).is_file():
+            return root / name
+    return None
+
+
+def write_manifest(dataset_dir, *, md5=False, out=None):
+    """Write the manifest of a local copy, in the format read by :func:`verify_local`.
+
+    Tab-separated columns ``path`` (relative, POSIX), ``size`` (bytes), ``mtime``
+    (modification date, ``YYYY-MM-DD``) and, with ``md5=True``, ``md5``. Rows are
+    sorted by the bytes of the path (the order of ``LC_ALL=C sort``). Hidden files
+    and folders and the manifests themselves are skipped.
+
+    Parameters
+    ----------
+    dataset_dir : path
+        Folder of the copy.
+    md5 : bool
+        Add the ``md5`` column (reads every file).
+    out : path, optional
+        Output file; default ``<dataset_dir>/MANIFEST.tsv``. Pass another path
+        when the copy is read-only.
+
+    Returns
+    -------
+    Path of the manifest written.
+    """
+    root = Path(dataset_dir)
+    if not root.is_dir():
+        raise FileNotFoundError(f"Dataset directory not found: {root}")
+    out = root / MANIFEST if out is None else Path(out)
+    skip = {(root / MANIFEST).resolve(), (root / LEGACY_MANIFEST).resolve(), out.resolve()}
+    rows = []
+    for dirpath, dirnames, filenames in os.walk(root):
+        dirnames[:] = [d for d in dirnames if not d.startswith(".")]
+        for name in filenames:
+            path = Path(dirpath) / name
+            if name.startswith(".") or path.resolve() in skip:
+                continue
+            st = path.stat()
+            row = [path.relative_to(root).as_posix(), str(st.st_size),
+                   time.strftime("%Y-%m-%d", time.localtime(st.st_mtime))]
+            if md5:
+                row.append(md5sum(path))
+            rows.append(row)
+    rows.sort(key=lambda r: r[0].encode())
+    header = ["path", "size", "mtime"] + (["md5"] if md5 else [])
+    out.parent.mkdir(parents=True, exist_ok=True)
+    tmp = out.with_name(out.name + ".part")
+    with open(tmp, "w", newline="") as f:
+        f.write("\t".join(header) + "\n")
+        f.writelines("\t".join(r) + "\n" for r in rows)
+    tmp.replace(out)
+    return out
+
+
+def verify_local(dataset_dir, manifest=None, verify="size", required=()):
     """Check a read-only local dataset against its manifest.
 
     Parameters
     ----------
     dataset_dir : path
-    manifest : str
-        Tab-separated file with at least ``path`` and ``size`` columns (relative
-        paths). ``MANIFEST_NAS.tsv`` has no checksum column; with
-        ``verify="md5"`` an ``md5`` column is used when present.
+    manifest : str, optional
+        Manifest file name in ``dataset_dir``; default: :func:`find_manifest`
+        (``MANIFEST.tsv``, else ``MANIFEST_NAS.tsv`` of older copies). A
+        tab-separated file with at least ``path`` and ``size`` columns (relative
+        paths); with ``verify="md5"`` an ``md5`` column is used when present
+        (see :func:`write_manifest`).
     verify : {"size", "md5", None}
         ``None`` only checks that ``required`` files exist.
     required : iterable of str
@@ -231,8 +302,8 @@ def verify_local(dataset_dir, manifest="MANIFEST_NAS.tsv", verify="size", requir
     if missing_req:
         raise FileNotFoundError(f"Missing required files in {root}: {missing_req[:5]}")
     report = Bunch(missing=[], wrong_size=[], wrong_md5=[], n_checked=0)
-    mpath = root / manifest
-    if verify is None or not mpath.exists():
+    mpath = find_manifest(root) if manifest is None else root / manifest
+    if verify is None or mpath is None or not mpath.exists():
         return report
     with open(mpath, newline="") as f:
         rows = list(csv.DictReader(f, delimiter="\t"))
@@ -253,8 +324,7 @@ def verify_local(dataset_dir, manifest="MANIFEST_NAS.tsv", verify="size", requir
     return report
 
 
-def check_local(dataset_dir, *, required=(), verify="size", manifest="MANIFEST_NAS.tsv",
-                strict=True):
+def check_local(dataset_dir, *, required=(), verify="size", manifest=None, strict=True):
     """:func:`verify_local`, then raise or warn if a file differs from the manifest.
 
     Parameters
@@ -274,7 +344,8 @@ def check_local(dataset_dir, *, required=(), verify="size", manifest="MANIFEST_N
     bad = report.missing + report.wrong_size + report.wrong_md5
     if bad:
         msg = (f"{dataset_dir}: {len(report.missing)} missing, {len(report.wrong_size)} wrong "
-               f"size, {len(report.wrong_md5)} wrong md5 files w.r.t. {manifest} "
+               f"size, {len(report.wrong_md5)} wrong md5 files w.r.t. "
+               f"{manifest or find_manifest(dataset_dir).name} "
                f"(e.g. {bad[:5]})")
         if strict:
             raise OSError(msg)

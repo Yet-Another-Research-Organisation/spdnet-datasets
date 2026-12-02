@@ -1,4 +1,4 @@
-"""Local copies of the datasets against their ``MANIFEST_NAS.tsv`` and the download registries."""
+"""Local copies of the datasets against their manifest and the download registries."""
 
 import importlib
 from pathlib import Path
@@ -6,10 +6,10 @@ from pathlib import Path
 import pytest
 
 from spdnet_datasets.core import dataset_path
-from spdnet_datasets.core.fetch import sha256sum, verify_local
+from spdnet_datasets.core.fetch import find_manifest, sha256sum, verify_local
 from tests.unit.test_fetch_registry import MODULES
 
-# Copies without MANIFEST_NAS.tsv in the reference copy (2026-11-15): verify_local cannot check them.
+# Copies without a manifest in the reference copy (2026-11-15): verify_local cannot check them.
 NO_MANIFEST = {"HYPERSPECTRAL/UAV-HSI-Crop", "SAR/PAZ_S1_proc_v2", "SAR/AIR-PolSAR-Seg"}
 
 
@@ -27,8 +27,8 @@ def test_local_copy_matches_manifest(name):
     mod, root = _root(name)
     key = f"{mod.DOMAIN}/{mod.NAME}"
     if key in NO_MANIFEST:
-        assert not (root / "MANIFEST_NAS.tsv").exists(), "manifest added: drop it from NO_MANIFEST"
-        pytest.skip(f"{key} has no MANIFEST_NAS.tsv")
+        assert find_manifest(root) is None, "manifest added: drop it from NO_MANIFEST"
+        pytest.skip(f"{key} has no manifest")
     report = verify_local(root, verify="size")
     assert report.n_checked > 0
     assert report.missing == [] and report.wrong_size == []

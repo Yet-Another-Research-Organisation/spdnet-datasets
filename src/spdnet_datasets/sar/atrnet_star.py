@@ -47,8 +47,9 @@ Empty files: ``Amplitude_8bit/EOC_depression`` has 0-byte chips (all of
 non-empty copy (``test/`` holds 30 085 of them); chips without a non-empty
 copy are excluded and counted in ``dataset.n_empty``.
 
-Index: the list of chips of one protocol comes from ``MANIFEST_NAS.tsv``
-(path and size, no directory walk over the 2.1 M files) or, without manifest,
+Index: the list of chips of one protocol comes from the manifest of the copy
+(``MANIFEST.tsv``, see :func:`~spdnet_datasets.core.fetch.find_manifest`: path and
+size, no directory walk over the 2.1 M files) or, without manifest,
 from a walk of the protocol folder only; it is cached as JSON in
 ``<cache_dir>/atrnet_star/index/``.
 
@@ -98,7 +99,7 @@ from ..base import BaseDataset
 from ..core.access import hf_download
 from ..core.config import dataset_path, get_cache_dir
 from ..core.estimators import channel_mean
-from ..core.fetch import Bunch, verify_local
+from ..core.fetch import Bunch, find_manifest, verify_local
 from ..manager import DatasetManager
 from ..utils.sources import downloads_dir, existing_dir, extract_7z, find_root
 from ._common import finalize_labels, log_amplitude, texture_features
@@ -181,9 +182,9 @@ EXT = {"Slant_Range": ".mat", "Amplitude_8bit": ".tif"}
 POLS = ("hh", "hv", "vh", "vv")
 
 
-def _scan_manifest(root, prefix, ext):
+def _scan_manifest(manifest, prefix, ext):
     rows = []
-    with open(root / "MANIFEST_NAS.tsv", newline="") as f:
+    with open(manifest, newline="") as f:
         for row in csv.DictReader(f, delimiter="\t"):
             path = row["path"]
             if path.startswith(prefix) and path.endswith(ext):
@@ -207,15 +208,15 @@ def build_index(root, representation, protocol, cache_dir=None):
     """Chips of one protocol: ``[(relative_path, size), ...]`` (cached JSON)."""
     root = Path(root)
     prefix = f"{representation}/{protocol}/"
-    manifest = root / "MANIFEST_NAS.tsv"
-    key = hashlib.sha1(f"{root.resolve()}|{prefix}|{manifest.exists() and manifest.stat().st_mtime}"
+    manifest = find_manifest(root)
+    key = hashlib.sha1(f"{root.resolve()}|{prefix}|{manifest is not None and manifest.stat().st_mtime}"
                        .encode()).hexdigest()[:12]
     cache = Path(cache_dir or get_cache_dir()) / "atrnet_star" / "index" / f"{representation}_{protocol}_{key}.json"
     if cache.exists():
         return [tuple(r) for r in json.loads(cache.read_text())]
     if not (root / prefix).is_dir():
         raise FileNotFoundError(f"{root / prefix} not found (protocol {protocol!r} absent from {representation})")
-    rows = _scan_manifest(root, prefix, EXT[representation]) if manifest.exists() else []
+    rows = _scan_manifest(manifest, prefix, EXT[representation]) if manifest else []
     if not rows:
         rows = _scan_tree(root, prefix, EXT[representation])
     cache.parent.mkdir(parents=True, exist_ok=True)
@@ -272,7 +273,7 @@ def fetch_atrnet_star(data_dir=None, cache_dir=None, *, split="SOC_40classes",
         root = _download_root(cache_dir, archive, representation, split)
     verify_local(root, verify=None, required=(f"{representation}/{split}",))
     rows = build_index(root, representation, split, cache_dir)
-    from_manifest = (root / "MANIFEST_NAS.tsv").exists()
+    manifest = find_manifest(root)
 
     copies = {}  # (part, class, name) -> list of (path, size)
     condition = {}
@@ -282,10 +283,10 @@ def fetch_atrnet_star(data_dir=None, cache_dir=None, *, split="SOC_40classes",
         if folder.startswith("test_"):
             condition[(cls, name)] = folder[len("test_"):]
         copies.setdefault((part, cls, name), []).append((path, size))
-    if verify == "size" and from_manifest:
+    if verify == "size" and manifest is not None:
         wrong = [p for p, s in rows if s and (root / p).stat().st_size != s]
         if wrong:
-            raise OSError(f"{len(wrong)} chips differ from MANIFEST_NAS.tsv, e.g. {wrong[:3]}")
+            raise OSError(f"{len(wrong)} chips differ from {manifest.name}, e.g. {wrong[:3]}")
 
     records, empty = [], Counter()
     for (part, cls, name), cands in sorted(copies.items()):
