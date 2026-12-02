@@ -28,12 +28,17 @@ A simulator holds a configuration dataclass (`simulator.config`:
 `WishartConfig`, `SeriesConfig`, `AnisotropicConfig`), built from keyword
 arguments or passed whole. `sample(seed=None)` draws a dataset (the seed of
 the configuration by default; the same seed gives the same data) and returns
-a result with `data` (float64 SPD matrices), `labels`, `mask` and `info`:
+a result with `data` (SPD matrices), `labels`, `mask` and `info`:
 a `SimulationResult` for the i.i.d. simulators, the `SeriesData` of
 `generate_series` for `SeriesSimulator`. `validate(result)` returns
 diagnostics (smallest eigenvalue, condition numbers, distances to the
 centres), and `config_dict()` the parameters as a JSON-serialisable
-dictionary. The samplers are the module-level functions of
+dictionary. `dtype` (float64 by default, also given by name, `"float32"`) is
+the dtype of `data` (and of the `trajectory` and `centres` of a series): a
+field of `WishartConfig` and `AnisotropicConfig`, an argument of
+`SeriesSimulator` (`SeriesConfig` is unchanged). Everything is computed in
+float64 and cast at the end, so that a float32 dataset is the float64 one
+rounded. The samplers are the module-level functions of
 `synthetic.series` (`sample_wishart`, `sample_isospectral`,
 `spectral_centres`, `perturbed_centres`): the classes share one sampling
 code path.

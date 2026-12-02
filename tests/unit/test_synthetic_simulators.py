@@ -20,6 +20,7 @@ from yetanotherspdnet.random.spd import random_SPD  # noqa: E402
 from spdnet_datasets.synthetic import create_dataloaders  # noqa: E402
 from spdnet_datasets.synthetic.series import (  # noqa: E402
     SeriesConfig,
+    SeriesData,
     generate_series,
     perturbed_centres,
     spectral_centres,
@@ -303,3 +304,53 @@ def test_anisotropic_counts_and_shared_draws():
 def test_anisotropic_errors(params):
     with pytest.raises(ValueError):
         AnisotropicSimulator(**params)
+
+
+# --- dtype ---
+
+SIMULATORS = [
+    lambda **kw: WishartSimulator(n_features=4, n_per_class=6, df=[8, 12, 40], class_centres="perturbed", **kw),
+    lambda **kw: SeriesSimulator(n_series_per_class=4, n_steps=3, mask_mode="random", mask_fraction=0.3, **kw),
+    lambda **kw: AnisotropicSimulator(n_per_class=[3, 4, 5], **kw),
+]
+
+
+@pytest.mark.parametrize("make", SIMULATORS)
+def test_dtype_default_and_float32_cast(make):
+    default = make()
+    assert default.dtype == torch.float64 and default.config_dict()["dtype"] == "float64"
+    reference = default.sample()
+    assert reference.data.dtype == torch.float64
+    for dtype in (torch.float32, "float32", "torch.float32"):
+        result = make(dtype=dtype).sample()
+        assert result.data.dtype == torch.float32
+        # drawn in float64, cast at the end
+        assert torch.equal(result.data, reference.data.to(torch.float32))
+        assert torch.equal(result.labels, reference.labels)
+    if isinstance(reference, SeriesData):
+        series = make(dtype=torch.float32).sample()
+        assert torch.equal(series.trajectory, reference.trajectory.float())
+        assert torch.equal(series.centres, reference.centres.float())
+        assert torch.equal(series.mask, reference.mask)
+
+
+@pytest.mark.parametrize("make", SIMULATORS)
+def test_config_dict_round_trip(make):
+    simulator = make(dtype=torch.float32)
+    params = json.loads(json.dumps(simulator.config_dict()))
+    assert params.pop("simulator") == type(simulator).__name__ and params["dtype"] == "float32"
+    rebuilt = type(simulator)(**params)
+    assert rebuilt.dtype == torch.float32 and rebuilt.config_dict() == simulator.config_dict()
+    assert torch.equal(rebuilt.sample().data, simulator.sample().data)
+
+
+@pytest.mark.parametrize("make", SIMULATORS)
+@pytest.mark.parametrize("dtype", [torch.int64, torch.bool, "int32", "double_precision", 3])
+def test_invalid_dtype(make, dtype):
+    with pytest.raises(ValueError, match="dtype"):
+        make(dtype=dtype)
+
+
+def test_validate_float32():
+    simulator = WishartSimulator(n_features=4, n_per_class=20, df=20, dtype=torch.float32)
+    assert simulator.validate(simulator.sample())["min_eigval"] > 0
