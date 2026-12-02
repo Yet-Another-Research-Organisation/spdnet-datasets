@@ -6,29 +6,106 @@ are known, to study what a network or a batch normalization can separate.
 ```{dataset-preview} synthetic
 ```
 
-## One generator
+## Simulators
 
-All synthetic data come from one generator, `generate_series` (module
-`synthetic.series`), configured by a `SeriesConfig`. A dataset is a set of
-labelled series $(\Sigma_0, \dots, \Sigma_{T-1})$ of $p \times p$ SPD tokens;
-`n_steps=1` ($T = 1$) gives an i.i.d. covariance dataset. Every token is
-drawn in three stages, each with one code path:
+Each generative model is a class derived from `CovarianceSimulator`
+(module `synthetic.simulators`):
 
-1. **Class centres** $G_i(t)$: built in the tangent space of a trajectory
-   $G(t)$ (`class_centres="tangent"`, the default, below), or, for $T = 1$,
-   from eigenvalue profiles (`"spectral"`) or from perturbations of a random
-   SPD matrix (`"perturbed"`), see [I.i.d. datasets](#iid-datasets).
-2. **Token distribution** around $G_i(t)$ (`distribution`): Wishart or
-   inverse Wishart of arithmetic mean $G_i(t)$, isospectral (the spectrum of
-   $G_i(t)$, random eigenvectors), or a covariance estimated from Gaussian
-   observations (`token_estimator`). Per-class dispersion: `df`, `n_obs` and
-   `tangent_noise_std` take one value per class.
-3. **Corruptions**: additive noise, ill-conditioned tokens, masking.
+```text
+CovarianceSimulator (abstract)
+├── WishartSimulator      i.i.d. covariances around class centres (T = 1)
+├── SeriesSimulator       covariance series (SeriesConfig, generate_series)
+└── AnisotropicSimulator  i.i.d. covariances, anisotropic tangent nuisance
+```
 
-## Covariance series
+| simulator | data | the class is carried by | typical use |
+|---|---|---|---|
+| `WishartSimulator` | $(n, p, p)$ | class centres (eigenvalue profiles or perturbations of a random SPD matrix); dispersion `df` per class | classification of covariances, Wishart vs. inverse Wishart, spectrum-only classes |
+| `SeriesSimulator` | $(n, T, p, p)$ | tangent class vectors along a trajectory $G(t)$, static, rotating or per-position; or a continuous target | sequence models, masking, corruptions |
+| `AnisotropicSimulator` | $(n, p, p)$ | a tangent offset in directions where the nuisance is weak | multivariate (tensor) batch normalization |
 
-With the default `class_centres="tangent"`, `generate_series` draws
-labelled series $(\Sigma_0, \dots, \Sigma_{T-1})$ for sequence models.
+A simulator holds a configuration dataclass (`simulator.config`:
+`WishartConfig`, `SeriesConfig`, `AnisotropicConfig`), built from keyword
+arguments or passed whole. `sample(seed=None)` draws a dataset (the seed of
+the configuration by default; the same seed gives the same data) and returns
+a result with `data` (float64 SPD matrices), `labels`, `mask` and `info`:
+a `SimulationResult` for the i.i.d. simulators, the `SeriesData` of
+`generate_series` for `SeriesSimulator`. `validate(result)` returns
+diagnostics (smallest eigenvalue, condition numbers, distances to the
+centres), and `config_dict()` the parameters as a JSON-serialisable
+dictionary. The samplers are the module-level functions of
+`synthetic.series` (`sample_wishart`, `sample_isospectral`,
+`spectral_centres`, `perturbed_centres`): the classes share one sampling
+code path.
+
+```python
+from spdnet_datasets.synthetic import AnisotropicSimulator, WishartSimulator, create_dataloaders
+
+simulator = WishartSimulator(n_features=16, n_classes=3, n_per_class=120,
+                             class_centres="spectral", distribution="isospectral",
+                             centre_options={"discriminant_position": "small"})
+result = simulator.sample(seed=0)        # result.data (360, 16, 16), result.labels (360,)
+simulator.validate(result)               # dispersion per class, kappa quantiles, ...
+train, val, test, n_classes = create_dataloaders(result.data, result.labels, seed=0)
+
+result = AnisotropicSimulator(n_features=6, n_per_class=[200, 100, 50]).sample()
+```
+
+(iid-datasets)=
+## I.i.d. covariances: `WishartSimulator`
+
+The samples of class $c$ are drawn around a centre $G_c$, with
+`n_per_class` samples per class (one value or one per class).
+
+**Class centres** (`class_centres`, parameters in `centre_options`):
+
+`class_centres="spectral"` (`spectral_centres`)
+: $G_c = \operatorname{diag}(\lambda^{(c)})$. `generate_eigenvalues` builds
+  the profile: `max_value` and `conditioning` set the range
+  $[\lambda_{\max} / \kappa, \lambda_{\max}]$, `mode` spaces the eigenvalues
+  (`"geomspace"`, `"linspace"`, or `"constant"`: `n_discriminant` eigenvalues
+  at the maximum, the others at the minimum), and `n_discriminant`
+  eigenvalues, at the large end, the small end or both
+  (`discriminant_position`), are multiplied by
+  $(1 + \texttt{class\_separation\_ratio})^{c}$ for class $c$.
+
+`class_centres="perturbed"` (`perturbed_centres`)
+: $G_c = B + s\,\|B\|_F\, P_c / \|P_c\|_F + 10^{-6} I$, with
+  $B$ = `random_SPD(p, conditioning)`, $P_c$ = `random_SPD(p, 5)` and
+  $s$ = `perturbation_strength`; the seed of $B$ is `seed` (that of the
+  configuration by default) and that of $P_c$ is `seed + c + 1000`.
+
+**Samples** (`distribution`, with `df` one value or one per class):
+
+`"wishart"`, `"inverse_wishart"`
+: Wishart or inverse Wishart of arithmetic mean $G_c$ (`sample_wishart`,
+  see [Covariance series](#series)):
+  $\Sigma = G_c^{1/2} (X X^\top / \nu)\, G_c^{1/2}$ or
+  $\Sigma = (\nu - p - 1)\, G_c^{1/2} (X X^\top)^{-1} G_c^{1/2}$, $\nu$ = `df`.
+
+`"isospectral"`, `isospectral_blocks`
+: $\Sigma = Q\, G_c\, Q^\top$ with $Q$ drawn per token from the Haar
+  distribution on $O(p)$, or on the block-diagonal subgroup
+  $\operatorname{diag}(Q_1, \dots, Q_k)$ with blocks of sizes
+  `isospectral_blocks`. Every token has exactly the spectrum of its centre,
+  so that the class can only be read from the eigenvalues; the arithmetic mean
+  is $\tfrac{\operatorname{tr} G_c}{p} I$ (one block), not $G_c$. `df` is not
+  used. It is also a token distribution of `SeriesConfig`, but its natural use is
+  with spectral centres.
+
+For an integer `n_per_class`, the draws are bit for bit those of the former
+`generate_series(SeriesConfig(n_steps=1, class_centres=...))` with the same
+seed: these options moved from `SeriesConfig` to `WishartSimulator`, which
+keeps `SeriesConfig` to the series. `validate` reports the diagnostics of
+`validate_series` with the affine-invariant mean of the centres as reference
+point.
+
+(series)=
+## Covariance series: `SeriesSimulator`
+
+`SeriesSimulator(SeriesConfig(...), n_series_per_class)` and the functions
+it wraps, `generate_series` and `validate_series` (unchanged), draw labelled
+series $(\Sigma_0, \dots, \Sigma_{T-1})$ for sequence models.
 Geometry is affine-invariant; tangent vectors at $G$ are written in
 orthonormal coordinates $\varphi_G$ of dimension $d = p(p+1)/2$, so that
 $\|u\| = d_{AI}(G, \operatorname{Exp}_G(u))$.
@@ -57,14 +134,17 @@ generator draws plain covariance matrices around $G(0)$ (the rotating scenario
 needs two steps).
 
 ```python
-from spdnet_datasets.synthetic import SeriesConfig, generate_series, validate_series
+from spdnet_datasets.synthetic import SeriesConfig, SeriesSimulator, generate_series, validate_series
 
 series = generate_series(SeriesConfig(n_features=8, n_steps=16), n_series_per_class=100)
 series.data.shape          # (300, 16, 8, 8)
 validate_series(series)    # distances, dispersion, kappa quantiles, n/p, mask fraction
+
+simulator = SeriesSimulator(n_series_per_class=100, n_features=8, n_steps=16)
+simulator.sample()         # the same SeriesData
 ```
 
-### Options
+### Series options
 
 All options are off by default; with every option off the output does not
 change. The corruptions (noise, conditioning, masking) are drawn from random
@@ -164,57 +244,62 @@ token of the uncorrupted dataset with the same seed.
   `False` there. `validate_series` reports the masked fraction and leaves the
   masked tokens out of the dispersion and of the condition numbers.
 
-(iid-datasets)=
-## I.i.d. datasets
+## Anisotropic nuisance: `AnisotropicSimulator`
 
-With `n_steps=1`, `class_centres` replaces the tangent construction of the
-class centres (step 2 above) by an i.i.d. one, with its parameters in
-`centre_options`; the other options (token distribution, per-class `df`,
-corruptions) are unchanged. These constructions have no time axis: they need
-`n_steps=1`, the static scenario and class targets. The reported trajectory
-$G(0)$ is the affine-invariant mean of the class centres.
+**Why.** For Wishart samples, the whitened tangent vector
+$\log(G^{-1/2} \Sigma G^{-1/2}) = \log(X X^\top/\nu)$ is close to isotropic:
+in orthonormal coordinates (diagonal entries, $\sqrt{2}$ times the
+off-diagonal ones) every direction has a std of about $\sqrt{2/\nu}$. A
+scalar normalization of the dispersion (one variance for the whole tangent
+space) then whitens the batch, and a batch norm that normalizes the full
+tangent covariance has nothing more to correct. `AnisotropicSimulator`
+builds the case where it has: a nuisance shared by all classes, $\alpha$
+times stronger in `n_loud` directions than in the others, with the class
+signal in the quiet directions. It is designed to test multivariate (tensor)
+batch normalization.
 
-`class_centres="spectral"` (`spectral_centres`)
-: $G_c = \operatorname{diag}(\lambda^{(c)})$. `generate_eigenvalues` builds
-  the profile: `max_value` and `conditioning` set the range
-  $[\lambda_{\max} / \kappa, \lambda_{\max}]$, `mode` spaces the eigenvalues
-  (`"geomspace"`, `"linspace"`, or `"constant"`: `n_discriminant` eigenvalues
-  at the maximum, the others at the minimum), and `n_discriminant`
-  eigenvalues, at the large end, the small end or both
-  (`discriminant_position`), are multiplied by
-  $(1 + \texttt{class\_separation\_ratio})^{c}$ for class $c$.
+**Model.** With $d = p(p+1)/2$, the tangent coordinates of a sample of class
+$k$ are
 
-`class_centres="perturbed"` (`perturbed_centres`)
-: $G_c = B + s\,\|B\|_F\, P_c / \|P_c\|_F + 10^{-6} I$, with
-  $B$ = `random_SPD(p, conditioning)`, $P_c$ = `random_SPD(p, 5)` and
-  $s$ = `perturbation_strength`; the seed of $B$ is `seed` (that of the
-  configuration by default) and that of $P_c$ is `seed + c + 1000`.
+$$
+u = Q\,\big(\delta\, e_{n_\ell + k} - c + s \odot z\big), \qquad
+z \sim \mathcal{N}(0, I_d), \qquad
+s_j = \begin{cases} \sigma \alpha & j \le n_\ell \\ \sigma & j > n_\ell \end{cases}
+$$
 
-`distribution="isospectral"`, `isospectral_blocks`
-: $\Sigma = Q\, G_i\, Q^\top$ with $Q$ drawn per token from the Haar
-  distribution on $O(p)$, or on the block-diagonal subgroup
-  $\operatorname{diag}(Q_1, \dots, Q_k)$ with blocks of sizes
-  `isospectral_blocks`. Every token has exactly the spectrum of its centre,
-  so that the class can only be read from the eigenvalues; the arithmetic mean
-  is $\tfrac{\operatorname{tr} G_i}{p} I$ (one block), not $G_i$. `df` is not
-  used. It applies to any centres, but its natural use is with spectral
-  centres.
+with $\delta$ = `separation`, $\sigma$ = `noise_std`, $\alpha$ =
+`anisotropy`, $n_\ell$ = `n_loud` ($n_\ell + N \le d$ for $N$ classes),
+$c = \frac{\delta}{N} \sum_k e_{n_\ell + k}$ the mean class offset when
+`center_classes=True` (the class signals are then centred on $M$) and
+$c = 0$ otherwise. $Q$ is a Haar rotation of $\mathbb{R}^d$ (`rotated=True`)
+or the identity. With $S$ the symmetric matrix of coordinates $u$ and
+$M$ = `random_SPD(p, conditioning)`,
 
-```python
-from spdnet_datasets.synthetic import SeriesConfig, generate_series
+$$
+X = M^{1/2} \exp(S)\, M^{1/2} \quad (\texttt{geometry="ai"}), \qquad
+X = \exp(\log M + S) \quad (\texttt{geometry="logeuc"}).
+$$
 
-config = SeriesConfig(
-    n_features=16, n_classes=3, n_steps=1, class_centres="spectral",
-    centre_options={"max_value": 100.0, "conditioning": 100.0, "n_discriminant": 2,
-                    "discriminant_position": "small"},
-    distribution="isospectral",
-)
-series = generate_series(config, n_series_per_class=120)
-data, labels = series.data[:, 0], series.labels   # (360, 16, 16), (360,)
-```
+The rotation $Q$ makes the loud directions oblique: they are not coordinate
+axes, so that a per-coordinate (diagonal) variance does not whiten them,
+only a full normalization of the tangent covariance does. The two mappings
+place the same tangent vectors in the affine-invariant or the
+log-Euclidean tangent space at $M$, so that neither geometry is favoured by
+construction: $u$ is the whitened affine-invariant logarithm of $X$ at $M$
+in the first case, its log-Euclidean logarithm in the second. They coincide
+when $M$ is a multiple of the identity; otherwise they differ by curvature
+terms, which matter when the loud std $\alpha\sigma$ is of order 1.
 
-`SimulationDataset` and `create_dataloaders` of `synthetic.dataset` wrap such
-arrays in a PyTorch dataset and train / validation / test loaders;
+The draws, in this order, are $M$, $Q$ and $z$ (one torch generator seeded
+with `seed`): a different `n_per_class` keeps $M$ and $Q$. The deterministic
+part, from $(z, Q, M)$ to $X$, is `anisotropic_from_draws`; `info` holds
+`centre` ($M$) and `rotation` ($Q$).
+
+## Loaders and experiment grids
+
+`SimulationDataset` and `create_dataloaders` of `synthetic.dataset` wrap
+matrices (arrays, or the `data` and `labels` of an i.i.d. simulator) in a
+PyTorch dataset and train / validation / test loaders;
 `ExperimentConfig` and the grids of `synthetic.config` (`GRID_REGISTRY`,
 `EXPERIMENT_SETS`, `get_configs_for_grid`) describe the parameter sweeps of
 the batch normalization study.
@@ -222,19 +307,19 @@ the batch normalization study.
 ### Former generators (deprecated)
 
 The classes of `synthetic.data_generator` are thin wrappers of
-`generate_series` with `n_steps=1`; they warn with a `DeprecationWarning`,
+`WishartSimulator`; they warn with a `DeprecationWarning`,
 keep their signatures and `info` dictionaries, and draw from the same
 distributions as before, though not the same numbers (their random streams
 were numpy and scipy, they are now torch).
 
-| former class | `SeriesConfig` |
+| former class | `WishartSimulator` |
 |---|---|
 | `ScaleMatrixGeneratorDiagonal` | `class_centres="spectral"`, `distribution="isospectral"` |
 | `ScaleMatrixGeneratorBlock` | the same with `isospectral_blocks=[p // 2, p - p // 2]`, then $\Sigma \leftarrow R \Sigma R^\top$ with a Haar rotation $R$ drawn once per generator |
 | `WishartGenerator` | `class_centres="perturbed"`, `distribution="wishart"` (`discriminant_position="large"`) or `"inverse_wishart"` (`"small"`), output times $\nu$ or divided by $\nu - p - 1$ |
 
-The last column reflects the parametrisation: `generate_series` draws tokens
-of arithmetic mean $G_i$, $\Sigma = G^{1/2} (X X^\top / \nu)\, G^{1/2}$ for
+The last column reflects the parametrisation: `WishartSimulator` draws
+samples of arithmetic mean $G_c$, $\Sigma = G^{1/2} (X X^\top / \nu)\, G^{1/2}$ for
 the Wishart, whereas `WishartGenerator` returned the draws of
 `scipy.stats.wishart(df, scale)` and `invwishart(df, scale)`, of means
 $\nu S$ and $S / (\nu - p - 1)$. `sample_wishart(..., parametrisation="scale")`
