@@ -10,7 +10,7 @@ Covariance simulators: one class per generative model of labelled SPD matrices.
 
 A simulator holds a configuration dataclass (``simulator.config``) and draws a
 dataset with :meth:`~CovarianceSimulator.sample`; the same seed gives the same
-dataset. Every result has ``data`` (float64 SPD matrices), ``labels``, ``mask``
+dataset. Every result has ``data`` (SPD matrices, float64 unless ``dtype``), ``labels``, ``mask``
 and ``info``, so that ``create_dataloaders(result.data, result.labels)`` works for
 the i.i.d. simulators. The samplers themselves are the module-level functions of
 :mod:`spdnet_datasets.synthetic.series` (:func:`~.series.sample_wishart`,
@@ -57,7 +57,7 @@ class SimulationResult:
     """Labelled SPD matrices drawn by an i.i.d. simulator."""
 
     data: torch.Tensor
-    """(n, p, p) float64 SPD matrices, grouped by class."""
+    """(n, p, p) SPD matrices of the configured dtype (float64 by default), grouped by class."""
     labels: torch.Tensor
     """(n,) int64 class indices."""
     info: dict = field(default_factory=dict)
@@ -75,6 +75,15 @@ def _per_class(value, n_classes: int, name: str) -> list:
     return [value] * n_classes
 
 
+def _as_dtype(dtype: torch.dtype | str) -> torch.dtype:
+    """Floating torch dtype from a dtype or its name ("float32", "torch.float32")."""
+    if isinstance(dtype, str):
+        dtype = getattr(torch, dtype.removeprefix("torch."), None)
+    if not isinstance(dtype, torch.dtype) or not dtype.is_floating_point:
+        raise ValueError(f"dtype must be a floating torch dtype, got {dtype!r}")
+    return dtype
+
+
 def _labels(counts: list[int]) -> torch.Tensor:
     return torch.repeat_interleave(torch.arange(len(counts)), torch.tensor(counts))
 
@@ -88,7 +97,11 @@ class CovarianceSimulator(ABC):
     config : dataclass, optional
         Configuration (``config_class``); a default one when None.
     **params
-        Fields of the configuration to set (on top of ``config`` when given).
+        Fields of the configuration to set (on top of ``config`` when given). ``dtype`` may be
+        given by name ("float32").
+
+    The draws are computed in float64; ``sample`` casts the matrices to ``dtype`` at the end
+    (float64 by default).
 
     Examples
     --------
@@ -103,8 +116,14 @@ class CovarianceSimulator(ABC):
 
     def __init__(self, config=None, **params):
         config = self.config_class() if config is None else config
-        self.config = dataclasses.replace(config, **params)
+        config = dataclasses.replace(config, **params)
+        self.config = dataclasses.replace(config, dtype=_as_dtype(config.dtype))
         self.check()
+
+    @property
+    def dtype(self) -> torch.dtype:
+        """Dtype of the sampled matrices."""
+        return self.config.dtype
 
     @abstractmethod
     def check(self) -> None:
@@ -126,15 +145,23 @@ class CovarianceSimulator(ABC):
             (:class:`SeriesSimulator`): ``data``, ``labels``, ``mask``, ``info``.
         """
         config = self.config if seed is None else dataclasses.replace(self.config, seed=seed)
-        return self._sample(config)
+        return self._cast(self._sample(config))
 
     @abstractmethod
     def _sample(self, config):
         """Draw a dataset from a configuration (``sample`` with the seed applied)."""
 
+    def _cast(self, result):
+        """Matrices of a float64 result cast to ``dtype`` (no copy for float64)."""
+        result.data = result.data.to(self.dtype)
+        return result
+
     def config_dict(self) -> dict:
-        """JSON-serialisable parameters: the simulator name and the configuration fields."""
-        return {"simulator": type(self).__name__, **dataclasses.asdict(self.config)}
+        """JSON-serialisable parameters: the simulator name and the configuration fields (``dtype``
+        by name). ``type(simulator)(**params)`` rebuilds the simulator, without the ``simulator``
+        key."""
+        return {"simulator": type(self).__name__, **dataclasses.asdict(self.config),
+                "dtype": str(self.dtype).removeprefix("torch.")}
 
     def validate(self, result) -> dict:
         """
@@ -182,6 +209,8 @@ class WishartConfig:
     """Degrees of freedom, one value or one per class."""
     isospectral_blocks: list[int] | None = None
     """"isospectral" only: sizes of the diagonal blocks of the random rotation (summing to p)."""
+    dtype: torch.dtype = torch.float64
+    """Dtype of the sampled matrices (drawn in float64, cast at the end)."""
     seed: int = 0
 
 
@@ -257,7 +286,7 @@ class WishartSimulator(CovarianceSimulator):
         """
         centres = result.info["centres"]
         mean = affine_invariant_mean(centres, n_iterations=50)
-        series = SeriesData(result.data[:, None], result.labels, mean[None], centres[:, None],
+        series = SeriesData(result.data[:, None].to(centres.dtype), result.labels, mean[None], centres[:, None],
                             {"n_over_p": result.info["n_over_p"]})
         return validate_series(series, quantile)
 
@@ -280,15 +309,30 @@ class SeriesSimulator(CovarianceSimulator):
     config : SeriesConfig, optional
     n_series_per_class : int
         Series per class (in total ``n_series_per_class * n_classes`` for a continuous target).
+    dtype : torch.dtype or str
+        Dtype of ``data``, ``trajectory`` and ``centres`` (generated in float64, cast at the end).
     **params
         Fields of :class:`~.series.SeriesConfig` to set.
     """
 
     config_class = SeriesConfig
 
-    def __init__(self, config: SeriesConfig | None = None, n_series_per_class: int = 100, **params):
+    def __init__(self, config: SeriesConfig | None = None, n_series_per_class: int = 100,
+                 dtype: torch.dtype | str = torch.float64, **params):
         self.n_series_per_class = n_series_per_class
-        super().__init__(config, **params)
+        self._dtype = _as_dtype(dtype)  # not a SeriesConfig field: SeriesConfig is unchanged
+        config = SeriesConfig() if config is None else config
+        self.config = dataclasses.replace(config, **params)
+        self.check()
+
+    @property
+    def dtype(self) -> torch.dtype:
+        return self._dtype
+
+    def _cast(self, result: SeriesData) -> SeriesData:
+        for name in ("data", "trajectory", "centres"):
+            setattr(result, name, getattr(result, name).to(self.dtype))
+        return result
 
     def check(self) -> None:
         _check_config(self.config)
@@ -334,6 +378,8 @@ class AnisotropicConfig:
     center_classes: bool = False
     """Subtract the mean of the class offsets (unweighted over the classes), so that the class
     signals are centred on M."""
+    dtype: torch.dtype = torch.float64
+    """Dtype of the sampled matrices (drawn in float64, cast at the end)."""
     seed: int = 0
 
 
