@@ -23,7 +23,10 @@ Splits (``positions`` are per scene; scenes never share a block):
 
 - ``"spatial"`` = ``"recommended"``: StratifiedGroupKFold(5) over 480-pixel
   blocks (5 x 5 patches) of each scene, test = fold ``fold``, val = fold
-  ``fold + 1``, overlapping val/test windows removed;
+  ``fold + 1``; whole blocks are then moved between the parts
+  (:func:`._common.cover_classes`) so that every code is in train, and in
+  test and val when it spans enough blocks; overlapping val/test windows
+  removed;
 - ``"official"``: windows lying inside a single patch take the official split
   of that patch; windows straddling two patches are left out;
 - ``"scene_transfer"`` (when both are loaded): train MJK_N, test MJK_S.
@@ -177,8 +180,9 @@ def fetch_uav(data_dir=None, cache_dir=None, keep=None, estimator="scm", force=F
     meta, full = out.meta, out.meta_all
     spatial = block_kfold_split(full[["row", "col"]].to_numpy(), full["label"].to_numpy(),
                                 window=window, block=block, n_splits=n_splits, fold=fold,
-                                seed=seed, scene=full["scene_index"].to_numpy())
+                                seed=seed, scene=full["scene_index"].to_numpy(), cover=True)
     out.info["split_dropped_overlap"] = spatial.pop("dropped")
+    out.info["split_moved_blocks"] = [[int(g), a, b] for g, a, b in spatial.pop("moved")]
     spatial = map_splits({"s": spatial}, meta["proc_index"], len(full))["s"]
     positions = meta[["row", "col"]].to_numpy()
     scene = meta["scene_index"].to_numpy()

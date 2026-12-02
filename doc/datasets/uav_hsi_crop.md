@@ -14,7 +14,7 @@
 * - Samples
   - 12 923 windows (XJM 5 207, MJK_N 3 504, MJK_S 4 212); 303 discarded (< 2p non-zero pixels)
 * - Splits
-  - `spatial` = `recommended` (7 549 / 2 570 / 2 798) · `official` (7 116 / 773 / 1 912) · `scene_transfer` (MJK_N → MJK_S: 3 504 / 0 / 4 212) · `random` (sample-level 70 / 10 / 20, ignores the groups, see {doc}`/guide/splits`)
+  - `spatial` = `recommended` (6 663 / 3 104 / 3 140) · `official` (7 116 / 773 / 1 912) · `scene_transfer` (MJK_N → MJK_S: 3 504 / 0 / 4 212) · `random` (sample-level 70 / 10 / 20, ignores the groups, see {doc}`/guide/splits`)
 * - Module
   - `spdnet_datasets.hyperspectral.uav` (`fetch_uav`, `UAVDataset`, registry name `uav`)
 ```
@@ -112,12 +112,18 @@ and `code 27` have 4 each. Each scene holds only part of the codes.
 
 - **`spatial` (recommended)**: the 480-pixel blocks (5 × 5 patches) of each
   scene are the groups of a `StratifiedGroupKFold(5)` (seed 0; 20 blocks
-  hold windows). Test = fold `fold`, validation = fold `fold + 1`.
-  Validation and test windows that overlap a training window, and test
-  windows that overlap a validation window, are removed (6 windows). With
-  `fold=0` this gives 7 549 / 2 570 / 2 798. Rare codes are missing from
-  some parts: four codes are absent from train (`code 5`, `6`, `9`, `21`),
-  seven from validation and eight from test.
+  hold windows). Test = fold `fold`, validation = fold `fold + 1`. Many
+  codes lie in very few blocks, so the folds alone leave some codes out of
+  train; whole blocks are then moved between the parts (smallest block
+  first, `cover_classes`): first so that every code is in train, then in
+  test and in validation when a part can give a block without losing a code
+  it holds. Blocks are never split. Validation and test windows that overlap
+  a training window, and test windows that overlap a validation window, are
+  then removed (16 windows). With `fold=0` this gives 6 663 / 3 104 / 3 140
+  (10 blocks moved), and every code is in train for every fold. Six codes
+  lie in a single block and are therefore in train only (`code 5`, `6`,
+  `9`, `18`, `21`, `27`); at `fold=0` nine codes are absent from validation
+  and nine from test (`fold` 1–4: 6 to 13).
 - **`official`**: a window that lies inside a single patch takes the official
   split of that patch, which gives 7 116 / 773 / 1 912. The 3 122 windows that
   straddle two patches are left out. Patches were drawn at random, so
@@ -144,8 +150,9 @@ and `code 27` have 4 each. Each scene holds only part of the codes.
 - `task="fine"`: 28 codes, all scenes. Use `scenes=("XJM",)` to evaluate one
   scene, or `split="scene_transfer"` to test transfer between scenes.
 - There is no coarse map. `drop_classes`, `merge_classes`, `classes` and
-  `max_classes` let you remove the rare codes. This is recommended, because
-  four codes are absent from the spatial training set.
+  `max_classes` let you remove the rare codes. This is recommended for
+  evaluation, because six codes lie in a single block: they are in the
+  spatial training set only, never tested.
 - `balance="undersample"`, `"oversample"` or `"weights"` acts on the training
   part only.
 
