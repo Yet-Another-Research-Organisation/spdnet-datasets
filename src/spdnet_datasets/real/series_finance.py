@@ -1,11 +1,11 @@
 """
-Covariance series of multivariate financial returns (user request, 2/11/2026): each token is the p x p covariance
+Covariance series of multivariate financial returns: each token is the p x p covariance
 of the returns of p assets (the covariance axis is the assets), estimated by Ledoit-Wolf over a sliding window of
 ``window`` time steps; the series is the T windows that end at the sample date, ``stride`` steps apart (position t =
 lag from the sample date). The task is a forecast: the regime of the market volatility over the ``horizon`` following
 steps relative to its level over the span of the series (ratio of standard deviations; low / medium / high,
 terciles of the training block): absolute levels drift over decades, relative ones keep the classes balanced in
-every block, and the series sees the whole reference period. Second task (user request, 2/11): regression of
+every block, and the series sees the whole reference period. Second task: regression of
 the next covariance, the one of the ``window`` steps that follow the sample date (no overlap with the tokens),
 as its log-Euclidean coordinates (isometric vech of log C, off-diagonal x sqrt 2). ``relative``: each series
 is whitened by its own log-Euclidean mean M (tokens and target M^-1/2 C M^-1/2): covariance levels drift over the

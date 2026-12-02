@@ -29,8 +29,8 @@ only (``fit_mask`` or the internal split, see each builder).
   evenly over the whole recording. The recordings last 8 000, 10 000 or 15 000 samples depending on the
   class: a fixed step would give a class-dependent number of tokens (a trivial leak), hence a fixed T.
 - :func:`hyperleaf_series`: HyperLeaf2024 cubes, spectral windows of b bands (step s), observations = leaf
-  pixels (non-zero), one b x b covariance per window: a series ordered by wavelength. Optional ``zones=(r, c)``
-  (R39): the leaf pixels are cut into r x c spatial zones at the quantiles of their row and column indices
+  pixels (non-zero), one b x b covariance per window: a series ordered by wavelength. Optional ``zones=(r, c)``:
+  the leaf pixels are cut into r x c spatial zones at the quantiles of their row and column indices
   (median for 2), each zone gives its own series of windows, concatenated zone by zone (row-major): T = r c T_spectral,
   and the pixel count returned is the smallest zone. A zone whose window is (almost) constant (saturated sensor,
   pixels at 65535 in the far-NIR bands: trace < 1 % of the whole-leaf window, 23 tokens of 10 cubes in HyperLeaf,
@@ -62,7 +62,7 @@ only (``fit_mask`` or the internal split, see each builder).
 .. note::
    :class:`spdnet_datasets.series.CovarianceSeries` now builds these series on top of the main
    loaders (their samples, splits and groups) for the builders of HyperLeaf, DeepHS-Fruit, CI4R, PASTIS-R, Dop-NET, UAV-HSI-Crop and Kaggle wheat (``CovarianceSeries("hyperleaf", "spectral")``, ``CovarianceSeries("ci4r")``, ``CovarianceSeries("dopnet")``, ``CovarianceSeries("pastis_r")``...); FMCW stays here only. See the guide page
-   "Covariance series". This module is kept to reproduce earlier results.
+   "Covariance series". This module is kept to reproduce the former series.
 """
 
 import glob

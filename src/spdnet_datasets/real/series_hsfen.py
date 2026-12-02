@@ -1,13 +1,13 @@
 """
 Covariance series from hyperspectral windows centred on labelled pixels (atlas chapter "Hyperspectral
 (fenêtres Chikusei, GSOFF, UAV-HSI-Crop)"): each window gives one covariance per spectral window of
-``band_window`` bands (step ``band_step``), Ledoit-Wolf over its pixels, as for UAV-HSI-Crop (R6). Positions are
+``band_window`` bands (step ``band_step``), Ledoit-Wolf over its pixels, as for UAV-HSI-Crop. Positions are
 spectral windows: each has its own identity.
 
 - Chikusei v2 (re-extraction of 30/10/2026, scene read in the right orientation): 4 844 windows of 23 x 23
   pixels, 19 classes, official spatial split by 320-pixel blocks with a buffer (fixed). ``n_pixels`` < 529 keeps
   a random subset of the window pixels (fixed per window): the number of observations per covariance changes,
-  not the content of the window (controlled n/p factor, R10).
+  not the content of the window (controlled n/p factor).
 - GSOFF (Gaofeng): 1 106 non-overlapping 16 x 16 windows (top-left corners in ``positions``, checked against the
   source scene); windows with at least ``min_labelled`` labelled pixels in the ground truth and classes with at
   least ``min_windows`` of them; groups = (64-pixel block, class), as UAV-HSI-Crop.
@@ -15,7 +15,7 @@ spectral windows: each has its own identity.
 .. note::
    :class:`spdnet_datasets.series.CovarianceSeries` now builds these series on top of the main
    loaders (their samples, splits and groups) for Chikusei and GSOFF (``CovarianceSeries("chikusei", "spectral")``). See the guide page
-   "Covariance series". This module is kept to reproduce earlier results.
+   "Covariance series". This module is kept to reproduce the former series.
 """
 
 import os

@@ -1,5 +1,5 @@
 """
-Covariance series from PASTIS-R fusing Sentinel-2 and Sentinel-1 (user request 9/11, variant "B" of the R17 bilan):
+Covariance series from PASTIS-R fusing Sentinel-2 and Sentinel-1:
 one series per agricultural parcel, the observations of a covariance being the pixels of the parcel.
 
 - Periods: ``n_periods`` equal intervals of the span common to all the patches and the three sensors (T = 12, about
@@ -18,7 +18,7 @@ one series per agricultural parcel, the observations of a covariance being the p
 .. note::
    :class:`spdnet_datasets.series.CovarianceSeries` has no S1 + S2 fusion mode: PASTIS-R keeps
    ``s2_dates`` only (see the guide page "Covariance series"). This module is kept to
-   reproduce earlier results.
+   reproduce the former series.
 """
 
 import ast

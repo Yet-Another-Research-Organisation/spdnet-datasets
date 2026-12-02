@@ -13,7 +13,7 @@ Covariance series from MVDoppler (atlas v2 sheet "mvdoppler"): mmWave Doppler sn
 .. note::
    :class:`spdnet_datasets.series.CovarianceSeries` now builds these series on top of the main
    loaders (their samples, splits and groups) for MVDoppler (``CovarianceSeries("mvdoppler")``). See the guide page
-   "Covariance series". This module is kept to reproduce earlier results.
+   "Covariance series". This module is kept to reproduce the former series.
 """
 
 from multiprocessing import Pool

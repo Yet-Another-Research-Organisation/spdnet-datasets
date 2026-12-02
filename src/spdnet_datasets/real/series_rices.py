@@ -14,7 +14,7 @@ keeps in the test set only the 17 varieties whose bundles come from two sessions
 .. note::
    :class:`spdnet_datasets.series.CovarianceSeries` now builds these series on top of the main
    loaders (their samples, splits and groups) for Rices_90 (``CovarianceSeries("rices90")``). See the guide page
-   "Covariance series". This module is kept to reproduce earlier results.
+   "Covariance series". This module is kept to reproduce the former series.
 """
 
 import os

@@ -8,7 +8,7 @@ with a warning.
 .. note::
    :class:`spdnet_datasets.series.CovarianceSeries` now builds these series on top of the main
    loaders (their samples, splits and groups) for the log-power patches of :func:`polinsar_logpower_series` (``CovarianceSeries("pol_insar_island")``); the T6 variants stay here only. See the guide page
-   "Covariance series". This module is kept to reproduce earlier results.
+   "Covariance series". This module is kept to reproduce the former series.
 """
 
 import re

@@ -1,4 +1,4 @@
-"""Loaders of the R17 bilan (BreizhCrops, MVDoppler, UrbanSound8K, PASTIS-R S2 + S1): shapes, SPD tokens, official splits, and the same
+"""Series loaders of BreizhCrops, MVDoppler, UrbanSound8K and PASTIS-R (S2 + S1): shapes, SPD tokens, official splits, and the same
 samples with and without series (``pooled``). Skipped when the data is not on this machine."""
 
 import os

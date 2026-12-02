@@ -13,7 +13,7 @@ of ``window_s`` seconds (step = half a window). Positions are time windows: they
   recording (``src_file``, the official folds never split one).
 - GTZAN: 999 excerpts of 30 s, 10 genres, 3 s windows (T = 19, n = 258 frames, n/p = 13); groups = exact
   duplicates merged (14 pairs, Sturm 2013), the artist is not available.
-- UrbanSound8K (R17): 8 732 slices of <= 4 s, 10 classes, resampled to 22.05 kHz, 1 s windows (T = 6, n = 86 frames,
+- UrbanSound8K: 8 732 slices of <= 4 s, 10 classes, resampled to 22.05 kHz, 1 s windows (T = 6, n = 86 frames,
   n/p = 4.3); groups = source recording.
 - BirdSet XCM (21 downloaded shards): 5 s crop centred on the first detected event, 1 s windows (T = 8, n = 62
   frames, n/p = 3.1); species with >= ``min_recordings`` recordings; groups = recordist.
@@ -21,7 +21,7 @@ of ``window_s`` seconds (step = half a window). Positions are time windows: they
 .. note::
    :class:`spdnet_datasets.series.CovarianceSeries` now builds these series on top of the main
    loaders (their samples, splits and groups) for ESC-50, GTZAN and BirdSet XCM (``CovarianceSeries("esc50")``); UrbanSound8K stays here only. See the guide page
-   "Covariance series". This module is kept to reproduce earlier results.
+   "Covariance series". This module is kept to reproduce the former series.
 """
 
 import glob
