@@ -18,7 +18,13 @@ from yetanotherspdnet.functions.spd_linalg import (  # noqa: E402
 from yetanotherspdnet.random.spd import random_SPD  # noqa: E402
 
 from spdnet_datasets.synthetic import create_dataloaders  # noqa: E402
-from spdnet_datasets.synthetic.series import SeriesConfig, generate_series, validate_series  # noqa: E402
+from spdnet_datasets.synthetic.series import (  # noqa: E402
+    SeriesConfig,
+    generate_series,
+    perturbed_centres,
+    spectral_centres,
+    validate_series,
+)
 from spdnet_datasets.synthetic.simulators import (  # noqa: E402
     AnisotropicConfig,
     AnisotropicSimulator,
@@ -77,19 +83,45 @@ def test_results_feed_the_dataloaders():
 # --- Wishart ---
 
 
-@pytest.mark.parametrize("centres, options", [("spectral", SPECTRAL), ("perturbed", {"conditioning": 50.0})])
-@pytest.mark.parametrize("distribution, blocks", [("wishart", None), ("inverse_wishart", None),
-                                                  ("isospectral", None), ("isospectral", [2, 2])])
-@pytest.mark.parametrize("df, seed", [(12, 0), ([8, 12, 40], 5)])
-def test_wishart_is_the_former_series_path(centres, options, distribution, blocks, df, seed):
-    """Bit for bit generate_series(SeriesConfig(n_steps=1, class_centres=...)) with the same seed."""
-    params = {"n_features": 4, "n_classes": 3, "class_centres": centres, "centre_options": options,
-              "distribution": distribution, "df": df, "isospectral_blocks": blocks, "seed": seed}
-    former = generate_series(SeriesConfig(n_steps=1, **params), 30)
-    result = WishartSimulator(n_per_class=30, **params).sample()
-    assert torch.equal(result.data, former.data[:, 0])
-    assert torch.equal(result.labels, former.labels)
-    assert torch.equal(result.info["centres"], former.centres[:, 0])
+# Former path, frozen: generate_series(SeriesConfig(n_steps=1, class_centres=...)) before the i.i.d.
+# centres moved to WishartSimulator. The simulator was checked bit for bit (torch.equal) against it on
+# the same seeds; the snapshot keeps the sum and one entry of the (90, 4, 4) dataset, compared with
+# rtol 1e-10 (eigh differs in the last bits from one LAPACK build to another).
+FORMER_SERIES_PATH = {
+    ("spectral", "wishart", None, 12, 0): ("0x1.eb55a52ce11cfp+10", "-0x1.aa404abf67afdp-3"),
+    ("spectral", "wishart", None, (8, 12, 40), 5): ("0x1.c4f6536a276fcp+10", "-0x1.abd55a1a8a208p-4"),
+    ("spectral", "inverse_wishart", None, 12, 0): ("0x1.e6b5f44a7087ep+10", "-0x1.34ec9cbf8b840p-5"),
+    ("spectral", "inverse_wishart", None, (8, 12, 40), 5): ("0x1.1bf8b3ca92367p+11", "0x1.b372bbe156549p-5"),
+    ("spectral", "isospectral", None, 12, 0): ("0x1.0a9a01a71d056p+11", "0x1.d64b110de1dd6p+1"),
+    ("spectral", "isospectral", None, (8, 12, 40), 5): ("0x1.0299dcba28223p+11", "0x1.c805fd44eaf31p+1"),
+    ("spectral", "isospectral", (2, 2), 12, 0): ("0x1.f29a20e54547bp+10", "0x0.0p+0"),
+    ("spectral", "isospectral", (2, 2), (8, 12, 40), 5): ("0x1.fbbf9821aaa46p+10", "0x0.0p+0"),
+    ("perturbed", "wishart", None, 12, 0): ("0x1.31f106552a24ep+10", "0x1.cbfa0ca926ce0p-7"),
+    ("perturbed", "wishart", None, (8, 12, 40), 5): ("0x1.df6dd5c008df6p+10", "0x1.6f3084f149c60p+0"),
+    ("perturbed", "inverse_wishart", None, 12, 0): ("0x1.3ad214c33f480p+10", "-0x1.4cea2b2097089p-2"),
+    ("perturbed", "inverse_wishart", None, (8, 12, 40), 5): ("0x1.381fbf433afbcp+11", "0x1.1b3f1f6b3217bp+0"),
+    ("perturbed", "isospectral", None, 12, 0): ("0x1.629e6fc93b538p+10", "-0x1.d83edce719188p-1"),
+    ("perturbed", "isospectral", None, (8, 12, 40), 5): ("0x1.7a8298c3025b8p+10", "0x1.345683113d0dcp+1"),
+    ("perturbed", "isospectral", (2, 2), 12, 0): ("0x1.546f1eb6555ebp+10", "0x1.e5f68fd6556f1p+0"),
+    ("perturbed", "isospectral", (2, 2), (8, 12, 40), 5): ("0x1.82e98a33eff9cp+10", "0x1.22dcf3ea772ccp-5"),
+}
+
+
+@pytest.mark.parametrize("key", list(FORMER_SERIES_PATH))
+def test_wishart_is_the_former_series_path(key):
+    centres, distribution, blocks, df, seed = key
+    options = SPECTRAL if centres == "spectral" else {"conditioning": 50.0}
+    result = WishartSimulator(n_features=4, n_classes=3, n_per_class=30, class_centres=centres,
+                              centre_options=options, distribution=distribution, seed=seed,
+                              df=list(df) if isinstance(df, tuple) else df,
+                              isospectral_blocks=None if blocks is None else list(blocks)).sample()
+    observed = [result.data.sum().item(), result.data[-1, 0, -1].item()]
+    expected = [float.fromhex(value) for value in FORMER_SERIES_PATH[key]]
+    assert observed == pytest.approx(expected, rel=1e-10, abs=1e-12)
+    assert torch.equal(result.labels, torch.arange(3).repeat_interleave(30))
+    expected_centres = (spectral_centres(4, 3, **SPECTRAL) if centres == "spectral"
+                        else perturbed_centres(4, 3, seed=seed, **options))
+    assert torch.equal(result.info["centres"], expected_centres)
 
 
 def test_wishart_per_class_counts_and_validation():

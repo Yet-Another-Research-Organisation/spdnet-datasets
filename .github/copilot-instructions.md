@@ -57,8 +57,9 @@ Most datasets support two modes: `'cov'` (pre-computed covariance matrices) and 
 ### Synthetic data (`synthetic/`)
 
 - **`config.py`** — `ExperimentConfig` dataclass with parameter grids and presets for systematic experiments.
-- **`series.py`** — The single generator, `generate_series(SeriesConfig)`: covariance series, and i.i.d. datasets with `n_steps=1` (`class_centres`, `distribution="isospectral"`).
-- **`data_generator.py`** — Deprecated thin wrappers of `generate_series`: `ScaleMatrixGeneratorDiagonal`, `ScaleMatrixGeneratorBlock`, `WishartGenerator`.
+- **`simulators.py`** — `CovarianceSimulator` (abstract) and its simulators: `WishartSimulator` (i.i.d. covariances around spectral or perturbed class centres), `SeriesSimulator` (covariance series, over `series.py`), `AnisotropicSimulator` (anisotropic tangent nuisance, for multivariate batch norm).
+- **`series.py`** — The samplers (`sample_wishart`, `sample_isospectral`, `spectral_centres`, `perturbed_centres`) and the series generator `generate_series(SeriesConfig)`.
+- **`data_generator.py`** — Deprecated thin wrappers of `WishartSimulator`: `ScaleMatrixGeneratorDiagonal`, `ScaleMatrixGeneratorBlock`, `WishartGenerator`.
 - **`dataset.py`** — `SimulationDataset` wraps generated data as a PyTorch `Dataset`.
 
 ### Covariance estimation (`estimator/`)
