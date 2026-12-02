@@ -315,3 +315,28 @@ def test_synthetic_package_imports_lazily():
     assert "generate_series" in synthetic.__all__ and synthetic.generate_series is generate_series
     with pytest.raises(AttributeError):
         synthetic.not_a_generator  # noqa: B018
+
+
+# Scalars of the default outputs, frozen before the optional corruptions and layouts were added
+# (seed 7, 4 series per class): with every option off, the generator must keep reproducing them.
+# Compared with rtol 1e-10 rather than bit for bit, since eigh and sqrtm differ in the last bits
+# from one LAPACK build to another.
+DEFAULT_SNAPSHOT = {
+    "static": ({}, 10324.478883161637, -10.666198148963119, 2567.0834292666236, 12.0),
+    "rotating": ({"scenario": "rotating"}, 10061.369172619592, -11.895158496988582, 10008.90890230524, 12.0),
+    "per_position": ({"scenario": "per_position", "n_features": 4}, 4891.640767510984, -1.0266689407069727,
+                     1244.6355049675756, 12.0),
+    "continuous": ({"target": "continuous"}, 10120.348906453972, -7.732479413922793, 9958.692627190878,
+                   -1.4951081772828883),
+    "noise_df_iw": ({"tangent_noise_std": 0.1, "df": [30, 50, 80], "distribution": "inverse_wishart"},
+                    10248.77570143139, -11.54315786625509, 2571.1988880744084, 12.0),
+}
+
+
+@pytest.mark.parametrize("name", list(DEFAULT_SNAPSHOT))
+def test_default_output_matches_snapshot(name):
+    options, data_sum, entry, centres_sum, labels_sum = DEFAULT_SNAPSHOT[name]
+    series = generate_series(SeriesConfig(seed=7, **options), 4)
+    observed = [series.data.sum().item(), series.data[0, -1, 0, 1].item(), series.centres.sum().item(),
+                series.labels.double().sum().item()]
+    assert observed == pytest.approx([data_sum, entry, centres_sum, labels_sum], rel=1e-10, abs=1e-12)
