@@ -21,8 +21,8 @@ One covariance per recording over the non-silent frames of an excerpt of
 ``crop_s`` seconds (default 15 s) centred on the first detected event:
 ``p = 20`` MFCC (default) or 64 log-mel bands. The recordings last 0.6 s to
 53 min (median 31 s); whole recordings give very uneven frame counts and heavy
-caches, so a fixed excerpt is the default, the same 15 s as the covariance
-series of the ``timeseries`` branch. The excerpt starts at 0 when no event is
+caches, so a fixed excerpt is the default, the same 15 s as the
+covariance-series modes (:mod:`spdnet_datasets.series`). The excerpt starts at 0 when no event is
 detected (6.2 % of the kept recordings) and is shifted to stay inside the
 recording when the event is near its end; recordings shorter than ``crop_s``
 (22.9 %) are used whole, without padding. ``crop_s=None`` uses the whole

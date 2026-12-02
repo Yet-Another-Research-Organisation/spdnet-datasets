@@ -167,7 +167,7 @@ ds_test = ESC50Dataset(subset="test", fold=1, features="logmel")  # 64x64 log-me
 
 - `scaling_factor` is replaced by `normalize=True` (geometric scale fitted on
   the training part of the chosen split).
-- The former `series_audio.esc50_series` (branch `timeseries`) builds a series
+- The former `series_audio.esc50_series` (kept in `spdnet_datasets.real`) builds a series
   of Ledoit-Wolf covariances per 1 s window; this loader gives one covariance
   per clip.
 

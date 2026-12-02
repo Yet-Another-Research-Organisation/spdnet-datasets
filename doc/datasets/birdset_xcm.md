@@ -114,7 +114,7 @@ Why 15 s: the recordings last 0.6 s to 53 min, so whole recordings give frame
 counts that span three orders of magnitude and heavy caches. Measured on the
 5 185 kept recordings: median length 31 s, 22.9 % shorter than 15 s (used
 whole), 6.2 % without a detected event (excerpt from the start). The
-covariance series of the `timeseries` branch use the same 15 s. `crop_s` is
+covariance-series modes use the same 15 s. `crop_s` is
 part of the cache key, so changing it recomputes the covariances.
 
 Exclusions (listed in `dataset.excluded`), measured on BERTHA with the 15 s

@@ -56,12 +56,15 @@ def _row(name, mode):
     S, p, n_t = mode.nominal()
     ratio = f"{n_t / p:.1f}" + (" †" if mode.allow_small_n else "")
     overlap = {series_layout.display(name, a): v for a, v in mode.overlap().items()}
-    return [str(S), str(p), f"{n_t:,}".replace(",", "\u202f"), ratio,
+    s_text = f"≤ {S} ‡" if (name, mode.name) in series_layout.DATA_CUT else str(S)
+    return [s_text, str(p), f"{n_t:,}".replace(",", "\u202f"), ratio,
             format_overlap(overlap), _defaults(mode)]
 
 
 NOTE = ("† below 2: a documented derogation (R23 large p), Ledoit-Wolf and "
         "`allow_small_n=True` by default.")
+NOTE_DATA = ("‡ upper bound: the windows depend on the sample (only those entirely inside "
+             "the object are kept); measured S on the dataset's series page.")
 
 
 class SeriesTable(SphinxDirective):
@@ -102,6 +105,8 @@ class SeriesTable(SphinxDirective):
                                                     *_row(name, mode)]) + " |")
         if any("†" in line for line in lines):
             lines += ["", NOTE]
+        if any("‡" in line for line in lines):
+            lines += ["", NOTE_DATA]
         container = nodes.container(classes=["series-table"])
         self.state.nested_parse(StringList(lines, source="series-table"), self.content_offset,
                                 container)
