@@ -32,6 +32,7 @@ extensions = [
     "sphinx_gallery.gen_gallery",
     "catalogue",  # _ext/catalogue.py: table of the registered datasets
     "dataset_figures",  # _ext/dataset_figures.py: fixed or interactive dataset figures
+    "series_table",  # _ext/series_table.py: covariance-series modes from the registry
 ]
 
 # Example gallery (../examples). Only the tutorials run at build time: they use
@@ -106,7 +107,7 @@ html_context = {
 html_theme_options = {
     "logo": {"text": "spdnet-datasets", "alt_text": "spdnet-datasets"},
     "navbar_align": "left",
-    "header_links_before_dropdown": 6,
+    "header_links_before_dropdown": 7,
     "navbar_end": ["theme-switcher", "navbar-icon-links"],
     "navbar_persistent": ["search-button"],
     "icon_links": [

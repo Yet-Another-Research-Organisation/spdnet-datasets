@@ -145,6 +145,13 @@ x, y = ds[0]                         # (128, 128, 1) float32, class index
 train_idx = ds.splits["official"]["train"]
 ```
 
+<!-- covariance-series: generated section, edit write_sections.py -->
+## Covariance series
+
+MSTAR has no covariance-series mode: the SAR patch datasets are excluded from
+the series for now; the loader gives single covariances. See {doc}`/series/index` for the datasets with series.
+<!-- /covariance-series -->
+
 ## How to cite
 
 ````{admonition} If you use this dataset in a publication, cite

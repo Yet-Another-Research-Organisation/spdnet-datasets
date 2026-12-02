@@ -411,6 +411,15 @@ def test_nki_phenotypic_first_row_is_kept(cache, nki):
     assert ds.metadata["age"].tolist() == [30.0 + k for k in range(6)]
 
 
+def test_structured_raw_is_the_series(cache, abide):
+    ds = _make(cache, return_raw=True, normalize=False)
+    plain = _make(cache, normalize=False)
+    for i in (0, 3):
+        x = plain.structured_raw(i)
+        assert x.dtype == np.float64
+        np.testing.assert_allclose(x, ds[i][0][1].numpy(), rtol=1e-6)
+
+
 # ---------------------------------------------------------------- ds000030
 DS30_URL = "https://s3.amazonaws.com/openneuro/ds000030/ds000030_R1.0.4/uncompressed/"
 DS30_DIAG = ["CONTROL"] * 8 + ["ADHD"] * 6 + ["BIPOLAR"] * 5 + ["SCHZ"] * 6

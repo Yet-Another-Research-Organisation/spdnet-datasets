@@ -254,5 +254,20 @@ class DeepHSFruitDataset(HSIDataset):
         return fruit_pixels(self.bunch.root, self.meta_all["header_file"].iloc[k],
                             self.camera, self.band_bin)
 
+    def structured_raw(self, i):
+        """Cube of sample ``i`` cropped to the fruit, ``(h, w, p)`` float32 clipped
+        reflectance, 0 outside the mask of :func:`fruit_mask` (the pixels of the loader's
+        covariance). Source of :class:`~spdnet_datasets.series.CovarianceSeries`."""
+        header = self.meta_all["header_file"].iloc[int(self._index[i])]
+        cube = envi_cube(Path(self.bunch.root) / header)
+        mask = fruit_mask(cube, self.camera)
+        rows, cols = np.flatnonzero(mask.any(1)), np.flatnonzero(mask.any(0))
+        box = (slice(rows[0], rows[-1] + 1), slice(cols[0], cols[-1] + 1))
+        x = np.clip(np.asarray(cube[box], dtype=np.float32), 0.0, 1.0) * mask[box][..., None]
+        if self.band_bin > 1:
+            q = x.shape[-1] // self.band_bin
+            x = x[..., :q * self.band_bin].reshape(*x.shape[:2], q, self.band_bin).mean(-1)
+        return x
+
 
 __all__ = ["DeepHSFruitDataset", "fetch_deephsfruit", "fruit_mask", "fruit_pixels", "records"]

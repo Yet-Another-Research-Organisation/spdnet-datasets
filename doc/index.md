@@ -89,6 +89,16 @@ One page per dataset, by domain, with previews, figures, splits, leakage risks
 and how to cite it. Plus covariance estimation and synthetic data.
 :::
 
+:::{grid-item-card} {octicon}`stack` Covariance series
+:link: series/index
+:link-type: doc
+:class-card: sd-card-hover
+:class-item: tile tile-datasets
+
+Sequences of SPD tokens per sample (time windows or vision tokens): one page per
+dataset with its modes, diagrams on real data and measured statistics.
+:::
+
 :::{grid-item-card} {octicon}`image` Examples
 :link: auto_examples/index
 :link-type: doc
@@ -266,6 +276,7 @@ them all.
 getting_started/index
 guide/index
 datasets/index
+series/index
 auto_examples/index
 reference/index
 references

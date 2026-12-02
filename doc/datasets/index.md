@@ -138,6 +138,16 @@ Generators of SPD datasets whose class differences are known.
 
 Subclass `BaseDataset`, register it, write its fetch, tests and page.
 :::
+
+:::{grid-item-card} {octicon}`stack` Covariance series
+:link: /series/index
+:link-type: doc
+:class-card: sd-card-hover
+:class-item: tile tile-here
+
+Sequences of covariance tokens: one page per dataset with its modes, diagrams and
+measured statistics (a section of its own).
+:::
 ::::
 
 ```{toctree}

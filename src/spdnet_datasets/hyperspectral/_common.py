@@ -415,7 +415,10 @@ class HSIDataset(BaseDataset):
             index = index[keep]
             order = bunch.get("class_order")
             if order is not None:  # dataset-defined class order instead of the sorted names
-                order = [c for c in order if c in names]
+                # a merged class takes the place of the first class merged into it
+                mapping = dict(self.merge_classes or {})
+                order = [c for c in dict.fromkeys(mapping.get(c, c) for c in order)
+                         if c in names]
                 y = np.array([order.index(names[v]) for v in y], dtype=np.int64)
                 names = order
             selected = self._limit_classes(names)
@@ -507,6 +510,17 @@ class HSIDataset(BaseDataset):
             raise ValueError("return_raw needs the processed stage (keep != 'keep_covariance')")
         windows = np.load(Path(proc) / "windows.npy", mmap_mode="r")
         return windows[int(self.meta_all["proc_index"].iloc[k])]
+
+    def structured_raw(self, i):
+        """Window of sample ``i``, ``(H, W, B)`` unscaled, with the loader's bands.
+
+        Source of :class:`~spdnet_datasets.series.CovarianceSeries`.
+        """
+        x = np.asarray(self._load_raw(int(self._index[i])))
+        if x.ndim != 3:
+            raise ValueError(f"{type(self).__name__}: the raw sample {x.shape} has no spatial "
+                             "layout; override structured_raw")
+        return x
 
     def __getitem__(self, i):
         k = int(self._index[i])

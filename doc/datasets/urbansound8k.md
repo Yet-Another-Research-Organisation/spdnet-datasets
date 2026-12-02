@@ -1,8 +1,8 @@
 # UrbanSound8K
 
 ```{warning}
-⚠️ **Outside the maintained selection; only available as a covariance-series
-function on the `timeseries` branch, not updated.** There is no
+⚠️ **Outside the maintained selection; only available as a legacy covariance-series
+function (`spdnet_datasets.real`), not updated.** There is no
 `UrbanSound8K` dataset class, no `fetch_*` function and no entry in the
 registry of the main package.
 ```
@@ -23,7 +23,7 @@ UrbanSound8K holds 8 732 labelled slices (at most 4 s) of urban sounds from
 
 ## What exists
 
-On the `timeseries` branch, `spdnet_datasets.real.series_audio.urbansound8k_series`
+`spdnet_datasets.real.series_audio.urbansound8k_series`
 returns a series of covariances per slice: each slice is resampled to
 22.05 kHz, cut into 1 s windows (half-window step, at most `t_max = 6`
 windows), and one Ledoit-Wolf covariance of the 20 MFCC (mel-frequency

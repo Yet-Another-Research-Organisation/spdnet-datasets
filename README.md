@@ -29,7 +29,9 @@ cache), leakage-free splits and a documentation page.
 | Hyperspectral (HSI) | GSOFF, Chikusei, UAV-HSI-Crop, Wheat disease, Placenta, Rices_90, HyperLeaf2024, DeepHS-Fruit, HyperPistachio, AVIRIS-C California multilabel |
 | Synthetic aperture radar (SAR) | Pol-InSAR-Island, CPAZMaL, S1SLC_CVDL, AIR-PolSAR-Seg, ATRNet-STAR, FUSAR-Ship 1.0, MSTAR |
 
-Branch: `timeseries` (series of covariances for Transformers).
+Covariance series (a sequence of SPD tokens per sample, for Transformers):
+`spdnet_datasets.series.CovarianceSeries`, documented in the *Covariance series*
+section of the documentation.
 
 ## Installation
 

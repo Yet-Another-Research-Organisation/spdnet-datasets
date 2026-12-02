@@ -77,6 +77,17 @@ def test_no_groups_and_stratified_validation(mstar_dir):
     assert ds.meta["label"][s["val"]].value_counts().to_dict() == dict.fromkeys(ds.classes, 3)
 
 
+def test_structured_raw_tuzel_features(mstar_dir):
+    ds = MSTARDataset(mstar_dir, crop=16, source="complex", return_raw=True, verbose=False)
+    x = ds.structured_raw(0)
+    raw = ds[0][0].numpy()
+    assert x.shape == (16, 16, 9)
+    np.testing.assert_allclose(x[..., 2], np.hypot(raw[..., 0], raw[..., 1]), rtol=1e-5)
+    np.testing.assert_allclose(x[..., 7] ** 2 + x[..., 8] ** 2, 1.0, rtol=1e-6)
+    with pytest.raises(ValueError, match="complex"):
+        MSTARDataset(mstar_dir, crop=16, return_raw=True, verbose=False).structured_raw(0)
+
+
 def test_random_split_without_groups_does_not_warn(mstar_dir):
     from ._random_split import assert_random_split
 

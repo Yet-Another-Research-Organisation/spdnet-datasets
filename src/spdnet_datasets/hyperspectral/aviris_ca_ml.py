@@ -500,7 +500,8 @@ class AVIRISCAMultilabelDataset(HSIDataset):
         - ``"pure"``: windows where one class covers ``>= purity`` in every used
           year (and ``change <= pure_max_change`` if set); label = that class
           (``task="fine"``); classes with fewer than ``min_class_windows`` such
-          windows (counted over the loaded folds) are dropped;
+          windows (counted over the loaded folds, after ``merge_classes``: a
+          merged class counts the windows of its members) are dropped;
         - ``"stable"``: windows with ``change <= stable_max_change``; target =
           window proportions (``"regression"``) or window labels
           (``"multilabel"``);
@@ -604,9 +605,13 @@ class AVIRISCAMultilabelDataset(HSIDataset):
             ok_w = stats["pure_class"] != ""
             if pure_max_change is not None:
                 ok_w &= stats["change"] <= pure_max_change
-            counts = stats.loc[ok_w, "pure_class"].value_counts()
-            class_order = [c for c in CLASSES if counts.get(c, 0) >= min_class_windows]
-            ok_w &= stats["pure_class"].isin(class_order)
+            # merge_classes first: a merged class counts the windows of all its members
+            mapping = dict(self.merge_classes or {})
+            pure = stats["pure_class"].map(lambda c: mapping.get(c, c))
+            counts = pure[ok_w].value_counts()
+            class_order = [c for c in dict.fromkeys(mapping.get(c, c) for c in CLASSES)
+                           if counts.get(c, 0) >= min_class_windows]
+            ok_w &= pure.isin(class_order)
             keep_s = table["window_id"].isin(stats.index[ok_w]).to_numpy()
             names = table["pure_class"].to_numpy(object)
         elif scenario == "stable":
@@ -706,6 +711,18 @@ class AVIRISCAMultilabelDataset(HSIDataset):
         if self.mode == "date":
             return self._raw_date(cube, int(self.meta_all["t"].iloc[k]))
         return np.stack([self._raw_date(cube, t) for t in range(cube.shape[0])])
+
+    def structured_raw(self, i):
+        """Window ``i`` as ``(T, H, W, p)`` float32 reflectance (``mode="series"`` only):
+        clipped to ``clip`` like the loader's covariances, NaN pixels kept, and every date
+        without a loader covariance (padding, failed QC, too few pixels) all NaN; unscaled.
+        Source of :class:`~spdnet_datasets.series.CovarianceSeries`."""
+        if self.mode != "series":
+            raise ValueError("structured_raw needs mode='series' (one sample per window)")
+        k = int(self._index[i])
+        x = np.asarray(self._load_raw(k), dtype=np.float32)
+        x[self._series_index[k] < 0] = np.nan
+        return x
 
     # -- samples -----------------------------------------------------------------------
     def __getitem__(self, i):

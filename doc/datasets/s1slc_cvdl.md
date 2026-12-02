@@ -149,6 +149,13 @@ ds = S1SLCCVDLDataset(split="loco_Houston", features="complex", return_raw=True)
 x, y = ds[0]                         # (100, 100, 4) float32: Re HH, Im HH, Re HV, Im HV
 ```
 
+<!-- covariance-series: generated section, edit write_sections.py -->
+## Covariance series
+
+S1SLC_CVDL has no covariance-series mode: the SAR patch datasets are
+excluded from the series for now; the loader gives single covariances. See {doc}`/series/index` for the datasets with series.
+<!-- /covariance-series -->
+
 ## How to cite
 
 ````{admonition} If you use this dataset in a publication, cite

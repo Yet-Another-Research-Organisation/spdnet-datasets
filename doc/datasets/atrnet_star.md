@@ -184,6 +184,13 @@ protocol_overlap(a="SOC_40classes", b="EOC_depression")
 # {('train', 'train'): 3891, ('train', 'test'): 13112, ('test', 'train'): 1666, ('test', 'test'): 5577}
 ```
 
+<!-- covariance-series: generated section, edit write_sections.py -->
+## Covariance series
+
+ATRNet-STAR has no covariance-series mode: the SAR patch datasets are
+excluded from the series for now; the loader gives single covariances. See {doc}`/series/index` for the datasets with series.
+<!-- /covariance-series -->
+
 ## How to cite
 
 ````{admonition} If you use this dataset in a publication, cite
