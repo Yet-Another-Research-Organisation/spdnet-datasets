@@ -17,14 +17,12 @@ values are positive amplitudes, the file attributes give one SNR per view
 uncorrelated with different Doppler peaks. The former precompute took
 ``sqrt(c0**2 + c1**2)`` as an I/Q modulus, which mixes the two views.
 
-Construction (covariance "C2" of the data atlas, 64 x 64)
----------------------------------------------------------
+Construction (joint covariance, 64 x 64)
+----------------------------------------
 Per view, log amplitude ``log(max(a, 1e-12))``, the 128 Doppler bins averaged
 by blocks of 4 (32 bins); the two views are stacked into ``p = 64`` channels
 (cross-view correlations included); one covariance over the 256 frames
-(``n = 256 = 4p``). "C2" is the name of this joint x-y covariance in the
-atlas sheet ``mvdoppler`` (C1 is the 32 x 32 single-view one); the paper
-itself defines no "C2" protocol.
+(``n = 256 = 4p``). The paper itself defines no covariance protocol.
 
 Splits and leakage
 ------------------
@@ -211,7 +209,7 @@ def official_folds(meta):
 
 def fetch_mvdoppler(data_dir=None, cache_dir=None, keep=None, estimator="scm", force=False,
                     verify="size", *, fold=0, limit=None, archive=None, gdown=False):
-    """Joint two-view 64 x 64 covariances ("C2") of the MVDoppler snapshots.
+    """Joint two-view 64 x 64 covariances of the MVDoppler snapshots.
 
     Parameters
     ----------
@@ -222,7 +220,7 @@ def fetch_mvdoppler(data_dir=None, cache_dir=None, keep=None, estimator="scm", f
     estimator : str
         Covariance estimator (``n/p = 4``: ``ledoit_wolf`` is better conditioned).
     verify : {"size", "md5", None}
-        Check of the local copy against ``MANIFEST_NAS.tsv``.
+        Check of the local copy against its manifest (``MANIFEST.tsv``).
     fold : int
         Official fold used as test set by ``splits["official"]``.
     limit : int, optional

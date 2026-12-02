@@ -106,7 +106,7 @@ array. Along one axis of length `n`:
   50 % overlap). When the regular windows leave the end of the axis uncovered, a last
   window flush with the end is added (`cover=True`). `cover=False` keeps the regular
   windows only, as the former builders of `real/series*.py` did, so that their
-  series can be reproduced exactly (CI4R, Dop-NET, the R23 large-p modes).
+  series can be reproduced exactly (CI4R, Dop-NET, the large-p modes).
 - `n_windows`: windows spread evenly over the axis. Without `window`, the window is
   `2n / (n_windows + 1)`, so the windows overlap by 50 % and cover the whole axis.
 - A `window` or `step` given as a float at most 1 is a fraction of the axis: `0.5`
@@ -127,7 +127,7 @@ The defaults follow rules, not a benchmark:
 1. `n_t ≥ 2p` for every token, and `n_t ≥ 4p` when the data allow it;
 2. the tokens cover the whole sample, with 0 or 50 % overlap;
 3. between 4 and 32 tokens;
-4. `p` from the data atlas or from the users' choices when they exist (CI4R, Dop-NET,
+4. `p` from the covariance recipe of the dataset page or from the users' choices when they exist (CI4R, Dop-NET,
    NTU, PASTIS-R and the large-p modes reuse the parameters of `real/series*.py`);
 5. a degenerate token becomes a masked identity token (see below).
 
@@ -156,8 +156,8 @@ SPD estimate (see {doc}`principles`). Before building anything,
 values that would fix it.
 
 `allow_small_n=True` accepts such tokens and estimates them with Ledoit-Wolf
-shrinkage. It is a documented derogation: the large-p mode `window_p45` of NTU (R23
-study, `p = 45`) has it by default, and its table says so. When the tokens of a
+shrinkage. It is a documented derogation: the large-p mode `window_p45` of NTU
+(`p = 45`) has it by default, and its table says so. When the tokens of a
 typical sample have fewer than `2p` observations, building the series emits one
 `UserWarning` with the measured `n_t / p`.
 

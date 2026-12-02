@@ -1,6 +1,6 @@
 """Write the covariance-series pages (``doc/series/<page>.md``) and the short "Covariance
 series" pointer of each dataset page (``doc/datasets/<page>.md``) from the registry and the
-real-data statistics of ``stats.jsonl`` (measured on BERTHA with ``measure_series.py``).
+real-data statistics of ``stats.jsonl`` (measured with ``measure_series.py``).
 
 A series page that starts with ``<!-- covariance-series page: written by hand`` is left as is
 (DeepHS-Fruit, HyperPistachio); its dataset page still gets the pointer. The measured table
@@ -99,14 +99,14 @@ official spatial split with its buffer), with one band in two (64 bands).""",
 and 7–15: they share one row) times 4 windows of 32 bands spread evenly over the 100 (starts 0,
 23, 45, 68: about 28 % overlap): 8 tokens of p = 32, n_t = 120 (n/p = 3.75), Ledoit-Wolf.
 It replaces the former quadrants × windows of 16 bands (28 tokens, p = 16): larger p, shorter
-series. `spectral_w48` and `spectral_w64` are the R23 large-p series (`uav_w48`, `uav_w64`:
-windows of 48 bands at step 8, of 64 at step 6, Ledoit-Wolf, `cover=False`).""",
+series. `spectral_w48` and `spectral_w64` are the large-p series (windows of 48 bands at
+step 8, of 64 at step 6, Ledoit-Wolf, `cover=False`).""",
     "kaggle_wheat": """`spatio_spectral` cuts the 32 × 32 patch into 4 quadrants of 16 × 16 pixels
 times 3 windows of 48 bands spread evenly over the 107 (`band_n_windows=3`: starts 0, 30, 59,
 about 39 % overlap): 12 tokens of p = 48, n_t = 256 (n/p = 5.3), Ledoit-Wolf. It replaces the
 former quadrants × windows of 16 bands (28 tokens). The loader drops the 8 first and 10 last
-bands (107 bands), whereas R23 used the first 125: `spectral_w48` and `spectral_w64` (windows
-of 48 or 64 bands at step 8) give 8 and 6 tokens instead of 10 and 8.""",
+bands (107 bands), whereas `real.series.kaggle_wheat_series` used the first 125:
+`spectral_w48` and `spectral_w64` (windows of 48 or 64 bands at step 8) give 8 and 6 tokens instead of 10 and 8.""",
     "placenta": """`spatio_spectral` cuts the 24 × 24 window into 4 quadrants of 12 × 12 pixels times
 2 windows of 24 bands (starts 0 and 13: 46 % overlap) covering the 37 bands: 8 tokens of
 p = 24, n_t = 144 (n/p = 6). It replaces the former quadrants × windows of 8 bands (20
@@ -118,7 +118,7 @@ along the leaf times 5 windows of 48 bands (30 tokens, `p = 48`). The 5 band win
 first version left 4 bands unused between two windows; `band_n_windows=4` gives them back). The source is the whole image (`HyperLeafDataset.structured_raw`) and only the leaf
 pixels are observations: a spatial window holds far fewer than 2 784 of them, and a token with
 fewer than `2p` leaf pixels is masked. The `spatial` mode keeps the 204 bands (`2p = 408`).
-`spectral_w48`, `spectral_w64` and `spectral_w96` are the R23 large-p series (step 16).""",
+`spectral_w48`, `spectral_w64` and `spectral_w96` are the large-p series (step 16).""",
     "ntu120": """The skeletons are read again from the copy (`NTURGBD120Dataset.structured_raw`,
 camera coordinates of body 0). Built by name, the loader keeps the sequences of the former
 `real/series_ntu.py`: actions A001-A010, at most 300 per class (drawn by the loader, so not
@@ -132,7 +132,7 @@ windows of a quarter of `window_p45`. The windows of `part` last at least 2p = 2
 gives the former windows back). Built by name, the loader also stores the
 sequences with fewer than 2p frames with a body (`min_frames=1`) and the series keep them
 through `series_samples()` (the draw of 300 sequences per class is made on the longer list).
-`window_p45` is the R23 series of 15 joints (`p = 45`, `n_t` about `T / 4`, below 2p):
+`window_p45` is the large-p series of 15 joints (`p = 45`, `n_t` about `T / 4`, below 2p):
 Ledoit-Wolf and `allow_small_n=True`, and building it warns that `n_t / p < 2`.""",
     "pastis_r": """The parcels are those of scenario A of the loader (at least 30 pixels).
 `s2_dates` reproduces `real.series.pastis_series`: the S2 acquisition of the tile nearest each
@@ -157,8 +157,8 @@ For 73 of the 90 varieties both bundles come from the same session: the variety 
 confounded with the session, and only the `cross_session` split (17 varieties) tests
 across sessions.
 ```""",
-    "deephsfruit": """Built by name, the loader is in `classification_mode="ripeness"` (the R2
-cache: 3 states). The fruit is read from the ENVI sources (`DeepHSFruitDataset.structured_raw`,
+    "deephsfruit": """Built by name, the loader is in `classification_mode="ripeness"` (the
+ripeness cache: 3 states). The fruit is read from the ENVI sources (`DeepHSFruitDataset.structured_raw`,
 224 bands, Otsu mask on the 760-880 nm mean as `real.series.deephs_series`), cropped to its
 bounding box; quadrants are halves of the box.""",
     "pol_insar_island": """The `representation="logpower"` cells of the loader (`32 × 32` pixels, 12
@@ -258,33 +258,12 @@ are dates without data (padding or failed QC), so 88 % of the `dates` tokens are
 99.7 % of the tokens of the dates with data. Pass `loader_kwargs={"data_dir": ...}` for a local copy of the release (the
 Hugging Face repository is private)."""
 
-REPORT = "SPD transformer study, extended report of 2026-11-27"
 LIMITS = {
-    "esc50": f"""On ESC-50, GTZAN and BirdSet the SPD transformer has no advantage over its
-Euclidean mirror (equal on GTZAN and BirdSet, mirror ahead by 1.8 points on ESC-50; {REPORT},
-section 11.6, R10). The largest log10 κ of the tokens of the study reaches 7.3 on ESC-50 and
-BirdSet ({REPORT}, section 11.3).""",
-    "gtzan": f"""On ESC-50, GTZAN and BirdSet the SPD transformer has no advantage over its
-Euclidean mirror (equal on GTZAN and BirdSet, mirror ahead by 1.8 points on ESC-50; {REPORT},
-section 11.6, R10).""",
-    "birdset_xcm": f"""On ESC-50, GTZAN and BirdSet the SPD transformer has no advantage over its
-Euclidean mirror (equal on GTZAN and BirdSet; {REPORT}, section 11.6, R10). With the former
-5 s excerpt the tokens of BirdSet were ill-conditioned: log10 κ up to 7.3 ({REPORT}, section
-11.3); the 15 s excerpt and its longer windows were not evaluated in the report. `temporal`:
-23 % of the recordings are shorter than 15 s: their series are shorter (down to one token)
-and padded with masked tokens in a batch, and a few of their last windows hold fewer frames
-(`n_t` down to 42 for `temporal`, 35 for `spectro_temporal`).""",
-    "dopnet": f"""The gestures have different lengths: T varies from 1 to 21 tokens, so a model
-needs padding and masks (`collate_series`; {REPORT}, sections 11.3 and E.7, R5).""",
-    "ntu120": f"""`axis` was the best NTU construction of the transformer study: +1.7 points
-over the Euclidean mirror on 49 classes (p < 0.001; {REPORT}, section 15.5, R52). A first
-body-part version with a Calvo-Oller embedding was abandoned before any run ({REPORT},
-section 15.4, R51); `part` is the later version, Ledoit-Wolf and standardised coordinates,
-not evaluated in the report.""",
-    "deephsfruit": f"""On the ripeness task, no model of the transformer study beats the majority
-class: the covariances do not carry this task ({REPORT}, section E.4, R2).""",
-    "chikusei": f"""On Chikusei the Euclidean mirror beats the SPD transformer by 6.0 points
-({REPORT}, section 11.6, R10).""",
+    "birdset_xcm": """`temporal`: 23 % of the recordings are shorter than 15 s: their series are
+shorter (down to one token) and padded with masked tokens in a batch, and a few of their last
+windows hold fewer frames (`n_t` down to 42 for `temporal`, 35 for `spectro_temporal`).""",
+    "dopnet": """The gestures have different lengths: T varies from 1 to 21 tokens, so a model
+needs padding and masks (`collate_series`).""",
     "air_polsar_seg": """`descriptors_p16`: n/p = 3.1 only (49 imagettes for p = 16), below the
 n/p ≥ 4 of the other modes; the imagettes of a token overlap by half (step 4 for 8 px), so the
 observations are not independent. `descriptors_p48`: 359 cells only, "other" has 3 and "land
@@ -292,38 +271,27 @@ use" none: "other" has one cell in each part of the recommended split, and some 
 folds have no "other" cell in a part; the 4 tokens make a short series. The guard band of the
 split (training and validation cells touching a test cell are removed) leaves cells in no
 part: 162 for `descriptors_p16` and 18 for `descriptors_p48` (`describe()["n_unassigned"]`).
-Neither mode was evaluated in the transformer study (the GLCM bounds are fixed constants
-measured on the `recommended` training cells).""",
-    "aviris_ca_ml": f"""In the transformer study, p = 166 with T = 14 ran out of GPU memory
-({REPORT}, section 15.6, R53), and p = 83 with T = 56 failed in float32 (Cholesky) and took
-760 s per epoch in float64 ({REPORT}, sections 15.16 and 15.19, R62 and R62b). So `dates`
-(p = 155) is for large-p studies, and `dates_blocks` (p = 78, T = 56) is the practical
-one. 353 windows only, 9 classes of 28 to 77 windows: barren has a single window in fold 1 and
-evergreen_forest 2 in fold 4, so a test or validation fold holds very few of them.""",
-    "uav": """`spatio_spectral` (p = 32, n/p = 3.75): the two halves share a row, and the
-mode was not evaluated in the transformer study (R23 evaluated the `spectral_w48` and
-`spectral_w64` windows). Recommended split (fold 0): 6 663 / 3 104 / 3 140 windows; every
-code is in train, but six codes lie in a single 480-pixel block and are in train only, and
-nine codes are absent from validation and nine from test (see {doc}`/datasets/uav_hsi_crop`).""",
+The GLCM bounds are fixed constants measured on the `recommended` training cells.""",
+    "aviris_ca_ml": """353 windows only, 9 classes of 28 to 77 windows: barren has a single window
+in fold 1 and evergreen_forest 2 in fold 4, so a test or validation fold holds very few of them.""",
+    "uav": """`spatio_spectral` (p = 32, n/p = 3.75): the two halves share a row. Recommended
+split (fold 0): 6 663 / 3 104 / 3 140 windows; every code is in train, but six codes lie in a
+single 480-pixel block and are in train only, and nine codes are absent from validation and
+nine from test (see {doc}`/datasets/uav_hsi_crop`).""",
     "kaggle_wheat": """`spatio_spectral` (p = 48, n/p = 5.3): a few quadrants have fewer valid
-pixels (101 at least, 2.1p); not evaluated in the transformer study (R23 evaluated the
-`spectral_w48` and `spectral_w64` windows: +9.0 points over the mirror at p = 64).""",
+pixels (101 at least, 2.1p).""",
     "placenta": """`spatio_spectral` (p = 24): the two band windows overlap by 46 %; with the
 SCM about 0.5 % of the tokens are masked (measured below). Some windows are mostly background
 or saturated: every token of 1 (`spectral`), 443 (`spatial`) and 43 (`spatio_spectral`)
 windows is masked, and these windows are left out of the series (`describe()["n_empty"]`).
 A few kept tokens are ill-conditioned but below the `1e12` threshold of `check_spd`: κ above
 1e8 for 4 (`spectral`, largest 1.0e9), 15 (`spatial`, 1.6e10) and 5 (`spatio_spectral`,
-6.9e8) tokens. Not evaluated in the transformer study.""",
+6.9e8) tokens.""",
     "rices90": """`spatio_spectral` (p = 32, S = 4): a short series; the smallest grains give
 halves of fewer than 2p pixels (masked tokens), and the variety is confounded with the
-session (warning above). Not evaluated in the transformer study.""",
-    "hyperleaf": f"""With windows of p ≥ 45 bands, the SPD transformer diverges at learning
-rate 1e-3 on 10 of the 12 caches of the study; use 1e-4 ({REPORT}, section 12.5, R23).""",
-    "moabb": f"""The tokens of Cho2017 are ill-conditioned (κ median 6e7, 95 % quantile 5e8,
-measured here). In the transformer study the EEG signal is weak: 50 to 55 % accuracy on the
-UEA EEG sets MotorImagery and FingerMovements ({REPORT}, section 12.10, R22; not measured on
-Cho2017).""",
+session (warning above).""",
+    "moabb": """The tokens of Cho2017 are ill-conditioned (κ median 6e7, 95 % quantile 5e8,
+measured here).""",
     "nilearn": """Ledoit-Wolf is mandatory: with the SCM, every NKI window is masked (the
 cleaned series of a 296-volume window have a numerical rank of 56 for p = 148; measured
 here).""",
@@ -503,7 +471,7 @@ def page_text(name, modes):
     months = sorted({d["_month"] for d in STATS if d["dataset"] == name and d["mode"] in modes},
                     key=lambda m: m.startswith("December"))
     when = " and ".join(months) if months else DATE
-    stats_text = (f"""Measured on the real data (BERTHA, {when}, default parameters of each mode,
+    stats_text = (f"""Measured on the real data ({when}, default parameters of each mode,
 `describe()`): number of samples, tokens per series, observations per token among the
 unmasked tokens, fraction of SPD (unmasked) tokens and condition number κ of the unmasked
 tokens. Samples: the series exposed (samples whose tokens are all masked are left out and

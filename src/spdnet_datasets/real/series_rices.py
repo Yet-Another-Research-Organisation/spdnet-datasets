@@ -1,9 +1,9 @@
 """
-Covariance series of rice grains (Rices_90, atlas v2 sheet: 90 varieties, 180 VNIR cubes of about 48 grains, two
-bundles per variety). Same preparation as the atlas script ``rices_90.py``: dark reference of the session
+Covariance series of rice grains (Rices_90: 90 varieties, 180 VNIR cubes of about 48 grains, two
+bundles per variety). Same preparation as ``hyperspectral/rices90.py``: dark reference of the session
 subtracted, relative reflectance against the white panel of the cube (rows above it only), Otsu mask on the mean
 reflectance, opening, connected components whose area lies in [0.4, 2] x the median area = grains. The 256 bands
-are averaged by 4 (64 bands, atlas recommendation: n/p = 1.7 at 256 bands); each grain gives one Ledoit-Wolf
+are averaged by 4 (64 bands: the median grain has n/p = 1.7 at 256 bands); each grain gives one Ledoit-Wolf
 covariance per spectral window of ``band_window`` bands (step ``band_step``; ``band_window = 64``: the global
 covariance, T = 1).
 
@@ -14,7 +14,7 @@ keeps in the test set only the 17 varieties whose bundles come from two sessions
 .. note::
    :class:`spdnet_datasets.series.CovarianceSeries` now builds these series on top of the main
    loaders (their samples, splits and groups) for Rices_90 (``CovarianceSeries("rices90")``). See the guide page
-   "Covariance series". This module is kept to reproduce earlier results.
+   "Covariance series". This module is kept to reproduce the former series.
 """
 
 import os

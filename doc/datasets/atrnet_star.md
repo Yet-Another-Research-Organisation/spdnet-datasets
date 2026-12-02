@@ -71,8 +71,11 @@ fetch_atrnet_star(archive="~/Downloads/SOC_40classes.7z.001")  # first volume, o
 | `Amplitude_8bit` | (128, 128, 1) | the polarisations of one acquisition have different ids, so they are separate samples |
 
 The mean output is the per-channel mean of the raw chip. The loader builds the
-list of chips of a protocol from `MANIFEST_NAS.tsv`, without walking the
-2.1 million files, and caches it as JSON in `<cache_dir>/atrnet_star/index/`.
+list of chips of a protocol from the manifest of the copy (`MANIFEST.tsv`, see
+{doc}`../guide/fetch`), without walking the 2.1 million files; without a
+manifest it walks the folder of the protocol. The list is cached as JSON in
+`<cache_dir>/atrnet_star/index/`. Create the manifest once with
+`write_manifest` to make the first call fast.
 
 ```{dataset-figure} atrnet_star/raw_samples
 ```

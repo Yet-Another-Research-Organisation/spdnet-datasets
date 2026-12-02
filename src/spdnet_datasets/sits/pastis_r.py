@@ -387,7 +387,7 @@ def patch_channels(files_dir, patch, sel, scenario, s1_domain="db"):
 
 # -------------------------------------------------------------------------- paths
 def _resolve(data_dir):
-    """(dataset_dir holding MANIFEST_NAS.tsv, files_dir holding metadata.geojson)."""
+    """(dataset_dir holding the manifest, files_dir holding metadata.geojson)."""
     root = dataset_path(DOMAIN, NAME, data_dir)
     files = root if (root / "metadata.geojson").exists() else root / NAME
     return root, files
@@ -664,7 +664,7 @@ def fetch_pastis_r(data_dir=None, cache_dir=None, keep=None, estimator="scm", fo
     force : bool
         Recompute both stages.
     verify : {"size", "md5", None}
-        Check of the local copy against ``MANIFEST_NAS.tsv``.
+        Check of the local copy against its manifest (``MANIFEST.tsv``).
     scenario : {"A", "B", "C", "D", "E"}
     split : {"official", "recommended", "cv1", ..., "cv5"}
         Its training folds fit the channel standardisation.

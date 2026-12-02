@@ -20,7 +20,16 @@ from .estimators import (
     estimate_covariance,
     estimate_covariances,
 )
-from .fetch import KEEP, Bunch, check_local, download, run_pipeline, verify_local
+from .fetch import (
+    KEEP,
+    Bunch,
+    check_local,
+    download,
+    find_manifest,
+    run_pipeline,
+    verify_local,
+    write_manifest,
+)
 from .normalize import apply_scale, geometric_scale
 from .outputs import pack_outputs, validate_output_request
 from .splits import (
@@ -40,8 +49,8 @@ __all__ = [
     "assert_no_window_overlap", "balance_indices", "channel_mean", "check_local",
     "check_sample_size", "check_spd", "class_weights", "dataset_path", "download",
     "estimate_covariance",
-    "estimate_covariances", "geometric_scale", "get_cache_dir", "get_data_root",
+    "estimate_covariances", "find_manifest", "geometric_scale", "get_cache_dir", "get_data_root",
     "group_split", "pack_outputs", "pos_weights", "random_split", "run_pipeline", "shares_groups",
     "spatial_block_split",
-    "validate_output_request", "verify_local",
+    "validate_output_request", "verify_local", "write_manifest",
 ]

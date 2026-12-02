@@ -1,14 +1,14 @@
 """
-Covariance series from BreizhCrops (atlas v2 sheet "breizhcrops"; Russwurm et al. 2020): Sentinel-2 L2A time series
+Covariance series from BreizhCrops (Russwurm et al. 2020): Sentinel-2 L2A time series
 of mean parcel reflectances, Brittany 2017, 9 crop classes (class mapping of the BreizhCrops paper).
 
 - Token = Ledoit-Wolf covariance of the 4 bands B2, B3, B4, B8 (visible + near infrared) over the cloud-free dates
   (CLD = 0) of one calendar quarter: T = 4 positions identified by the season. A quarter with fewer than
-  ``min_dates`` clear dates is an identity token (masked, E8); parcels without any valid quarter are dropped.
+  ``min_dates`` clear dates is an identity token (masked); parcels without any valid quarter are dropped.
   n >= 2p would need 8 clear dates per quarter, which keeps about 15 % of the parcels (67 of 463 in a sample of
   the training region): the default ``min_dates = 3`` is a documented derogation and needs ``allow_small_n=True``
   (otherwise :class:`spdnet_datasets.core.InsufficientSamplesError` is raised before reading anything).
-- ``pooled`` (baseline B3, no series): one covariance over all the clear dates of the year, (N, 1, 4, 4).
+- ``pooled`` (input of the SPDNet baseline BiMap-ReEig-BatchNorm-LogEig, no series): one covariance over all the clear dates of the year, (N, 1, 4, 4).
 - Official regional split (paper): frh01 + frh02 train, frh03 validation, frh04 test (distinct departments, a real
   spatial shift), each capped by a stratified subsample drawn once (seed 0): ``caps`` = (train, val, test).
 """

@@ -1,6 +1,6 @@
 """Frame features of an audio signal: log-mel bands and MFCC.
 
-Same chain as the atlas script ``audio_common.py`` and the covariance-series
+Same chain as the covariance-series
 module ``real/series_audio.py`` (branch ``feat/covariance-series``):
 
 - power spectrum on Hann frames of ``n_fft = 2 ** round(log2(0.046 * sr))``

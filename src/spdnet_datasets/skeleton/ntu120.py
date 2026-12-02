@@ -16,7 +16,7 @@ not available in the copy.
 
 - ``features="parts"`` (default, ``p = 15``): per frame, mean root-centred
   coordinates of five body parts of four joints (trunk, left arm, right arm,
-  left leg, right leg; :data:`PARTS`), as the atlas sheet "C15". ``n >= 30``
+  left leg, right leg; :data:`PARTS`). ``n >= 30``
   keeps about 97 % of the sequences.
 - ``features="joints"`` (``p = 75``): the 25 x 3 raw coordinates, as the former
   ``utils/ntu120_covariance_precompute.py``. ``n >= 150`` keeps only about
@@ -249,7 +249,7 @@ def fetch_ntu120(data_dir=None, cache_dir=None, keep=None, estimator="scm", forc
         At most ``limit`` sequences, evenly spread over the sorted file list.
     cache_dir, keep, estimator, force, verify
         See :func:`spdnet_datasets.audio.esc50.fetch_esc50`. ``verify`` checks
-        the 117 567 files of ``MANIFEST_NAS.tsv``; pass ``None`` to skip it.
+        the 117 567 files of the manifest (``MANIFEST.tsv``); pass ``None`` to skip it.
     archive : path or list of paths, optional
         Official skeleton zip(s) or folder(s), used when ``data_dir`` does not
         exist (see "Download" in the module docstring).

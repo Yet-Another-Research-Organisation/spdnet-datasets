@@ -1,4 +1,4 @@
-"""CI4R-MULTI3 on the real copy: counts compared with the atlas sheet ``ci4r_multi3``."""
+"""CI4R-MULTI3 on the real copy: counts compared with reference values."""
 
 import collections
 
@@ -12,7 +12,7 @@ from tests.conftest import dataset_dir, skip_if_missing
 pytestmark = pytest.mark.real_data
 ROOT = dataset_dir("RADAR_DOPPLER", "CI4R-MULTI3")
 
-# atlas sheet ci4r_multi3: n_samples (total / dedoublonne) and participants of 77 GHz
+# reference counts: files (total / without duplicates) and participants of 77 GHz
 FILES = {"77GHz": (653, 646), "xethru": (652, 633)}
 PARTICIPANTS_77 = {"10": 116, "14": 88 + 9, "29": 221, "30": 212}
 

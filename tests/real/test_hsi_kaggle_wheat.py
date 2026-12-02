@@ -19,8 +19,8 @@ def test_manifest_is_checked():
     assert report.n_checked > 1000 and not report.missing and not report.wrong_size
 
 
-def test_counts_vs_fiche():
-    """Fiche: 600 patches, 23 entirely zero (Health 9, Other 14) -> 577 valid."""
+def test_counts_vs_reference():
+    """Reference counts: 600 patches, 23 entirely zero (Health 9, Other 14) -> 577 valid."""
     skip_if_missing(ROOT)
     b = fetch_kaggle_wheat()
     assert b.info["n_patches"] == 600 and b.info["excluded_all_zero"] == 23

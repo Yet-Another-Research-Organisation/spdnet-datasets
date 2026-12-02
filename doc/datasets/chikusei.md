@@ -40,8 +40,10 @@ pixels.
   park.itc.u-tokyo.ac.jp/sal/hyperdata). Licence: CC BY 3.0, with an acknowledgement of the Space Application
   Laboratory and a citation of the report.
 - Local copy: `source/HyperspecVNIR_Chikusei_20140729.mat` (MATLAB v7.3 /
-  HDF5, Hierarchical Data Format 5) with its GT, and `prepared_v2/chikusei_v2.h5`, the atlas
-  re-extraction of 30 October 2026 that this loader reads.
+  HDF5, Hierarchical Data Format 5) with its GT. The loader reads `prepared_v2/chikusei_v2.h5`, the 15 × 15 and
+  23 × 23 windows cut from the scene by `prepare_v2` (see below); a local copy
+  needs only the two `.mat` files in `source/`, the windows are then built in
+  the cache.
 
 ```{note}
 **Orientation.** h5py reads the MATLAB variable as (bands, columns, rows)
@@ -59,10 +61,10 @@ Direct, no account. Without a local copy, `fetch_chikusei()` downloads
 `Hyperspec_Chikusei_MATLAB.zip` (1.44 GB) from
 <https://www.sal.t.u-tokyo.ac.jp/hyperdata/> into
 `<cache>/Chikusei/downloads/`. No checksum is published: the size of the zip and
-the CRC-32 of its members are checked. The v2 windows are then rebuilt from the
-scene with the block assignment of the atlas extraction (`prepare_v2`); on BERTHA
-the rebuilt windows, labels, splits and blocks are identical to the local
-`prepared_v2/chikusei_v2.h5`. Licence: Creative Commons (CC BY 3.0 on the
+the CRC-32 of its members are checked. The v2 windows are then built from the
+scene by `prepare_v2(source, out)`: windows centred on the labelled pixels of a
+4-pixel grid, label of the central pixel, split given by the fixed block
+assignment described under Splits below. Licence: Creative Commons (CC BY 3.0 on the
 mirrors), with the acknowledgement and citation above.
 
 ```python
@@ -114,16 +116,16 @@ smallest:
 3. **Observations**: the non-zero, finite pixels of the window. Windows with
    fewer than 2p of them are discarded and counted: none are.
 4. **Estimator**: SCM (sample covariance matrix) by default, or
-   `estimator="ledoit_wolf"`, `"tyler"` or `"student"`. The atlas measures a
-   median condition number of about 10⁸ for the SCM at p = 128: regularise.
+   `estimator="ledoit_wolf"`, `"tyler"` or `"student"`. The SCM has a
+   median condition number of about 10⁸ at p = 128: regularise.
 5. **Normalisation**: with `normalize=True` (the default), the covariances are
    multiplied by a scalar fitted on the training part of `split`, so that the
    geometric mean of their eigenvalues is 1. Means and raw windows are
    multiplied by √s.
 
-The windows are not re-extracted from the source scene. The block assignment
-of the split exists only in `prepared_v2`, and a re-extraction gives the same
-windows.
+The covariances are computed on the windows of `prepared_v2`, which
+`prepare_v2` builds from the scene in `source/` with the fixed block assignment
+`BLOCK_SPLIT` of the split.
 
 ```{dataset-figure} chikusei/cov_samples
 ```
@@ -133,8 +135,8 @@ windows.
 
 ## Splits
 
-The technical report gives no split. The loader uses the v2 spatial split of
-the atlas:
+The technical report gives no split. The loader uses a fixed spatial split
+(v2):
 
 - The scene is cut into an 8 × 8 grid of 320-pixel blocks, assigned to
   train, validation or test (target 60 / 20 / 20). The assignment is the best
@@ -143,8 +145,8 @@ the atlas:
   every pixel of another split. This leaves at least 17 pixels between the
   footprints of two splits. The 645 windows in this buffer zone are discarded
   (`info["excluded_buffer"]`).
-- Sizes: 2 421 train, 789 validation and 989 test windows, as in the atlas
-  fiche. 36 blocks hold windows.
+- Sizes: 2 421 train, 789 validation and 989 test windows. 36 blocks hold
+  windows.
 - Five classes are present in train only: Bare soil (park), Weeds in
   farmland, Rice field (first stage), Manmade grass and Paved ground. Seven
   classes are absent from validation and eight from test.
@@ -183,7 +185,7 @@ test = ChikuseiDataset(subset="test", window=23, estimator="ledoit_wolf")
 ## Migration notes
 
 - The v1 windows (16 × 16, mislabelled) and the former `chikusei_preprocess`
-  script are gone. Counts now follow the v2 fiche.
+  script are gone. Counts now follow the v2 windows.
 - `split="train"` raises an error: use `subset="train"`. `subset=None` (the
   default) keeps every sample.
 - Use `estimator=`. `cov_method=...` is silently absorbed by `**kwargs` and

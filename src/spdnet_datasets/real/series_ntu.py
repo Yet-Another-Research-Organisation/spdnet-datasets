@@ -1,7 +1,6 @@
 """
-Covariance series from NTU RGB+D 120 skeletons (data atlas, chapter 29 "Séries de covariances"): the same
-skeletons tokenised two ways, to test whether an advantage of the SPD model depends on positions having a
-fixed identity.
+Covariance series from NTU RGB+D 120 skeletons: the same
+skeletons tokenised two ways, with positions that have a fixed identity (joints) or not (time slots).
 
 - :func:`ntu_joint_series`: one 3 x 3 token per joint (24 joints after centring on the root joint 0 and dropping
   it), covariance of the joint trajectory over all frames: positions = joint index (identified).
@@ -19,7 +18,7 @@ fitted on the training sequences only (``split == 0``) and applied to every spli
 .. note::
    :class:`spdnet_datasets.series.CovarianceSeries` now builds these series on top of the main
    loaders (their samples, splits and groups) for the ``part`` and ``axis`` builders (``CovarianceSeries("ntu120", "part" | "axis")``); the joint, frame and joint-covariance series stay here only. See the guide page
-   "Covariance series". This module is kept to reproduce earlier results.
+   "Covariance series". This module is kept to reproduce the former series.
 """
 
 import glob
@@ -69,7 +68,7 @@ def ntu_skeletons(
         if max_per_class is not None and taken.get((label, split), 0) >= max_per_class:
             continue
         record = np.load(path, allow_pickle=True).item()
-        if "skel_body0" not in record:  # files without a body (atlas: 356 in the whole dataset)
+        if "skel_body0" not in record:  # files without a body (356 in the whole dataset)
             continue
         x = np.asarray(record["skel_body0"], np.float64)
         x = x[np.any(x != 0, axis=(1, 2))]  # frames where the body was lost

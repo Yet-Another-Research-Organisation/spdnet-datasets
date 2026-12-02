@@ -53,7 +53,7 @@ train, val, test = create_dataloaders(ds, split="official", batch_size=64)
 ```
 
 - Datasets are read from `$SPDNET_DATA_ROOT/<DOMAIN>/<Name>` (default
-  `/DATA/DATASET`, never written to); caches go to `$SPDNET_CACHE_DIR`
+  `~/spdnet_data`, never written to); caches go to `$SPDNET_CACHE_DIR`
   (default `~/.cache/spdnet_datasets`).
 - `estimator` is `"scm"`, `"ledoit_wolf"`, `"tyler"` or `"student"`; every
   covariance needs `n >= 2p` observations and is checked to be SPD.

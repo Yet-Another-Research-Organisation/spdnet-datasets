@@ -12,8 +12,8 @@ The modes and their defaults come from the registry; the first one is the defaul
 ```{series-table} deephsfruit
 ```
 
-Built by name, the loader is in `classification_mode="ripeness"` (the R2
-cache: 3 states). The fruit is read from the ENVI sources (`DeepHSFruitDataset.structured_raw`,
+Built by name, the loader is in `classification_mode="ripeness"` (the
+ripeness cache: 3 states). The fruit is read from the ENVI sources (`DeepHSFruitDataset.structured_raw`,
 224 bands, Otsu mask on the 760-880 nm mean as `real.series.deephs_series`), cropped to its
 bounding box; quadrants are halves of the box. `spectral`: windows of 16 bands at step 8
 (50 % overlap); `spatio_spectral`: 4 quadrants times windows of 32 bands side by side.
@@ -45,7 +45,7 @@ Share of a window shared with the next one, per cut axis:
 
 ## Measured statistics
 
-Measured on the real data (BERTHA, December 2026, loader computed from the raw cubes,
+Measured on the real data (December 2026, loader computed from the raw cubes,
 ripeness mode, VIS camera, default parameters of each mode, SCM, every sample: the 596
 cubes of the three v2 annotation files; the loader excludes none and no token is masked).
 Classes: 156 overripe, 300 perfect, 140 unripe; `by_fruit` split 356 / 120 / 120
@@ -65,12 +65,6 @@ cubes: it came from the former precomputed covariances, which covered the
 - `spectral`, `spatio_spectral`: built by name, the loader gets
   `classification_mode="ripeness"`; it keeps its own estimator (SCM) for its single
   covariance.
-
-## Known limits
-
-On the ripeness task, no model of the transformer study beats the majority
-class: the covariances do not carry this task (SPD transformer study, extended report of
-2026-11-27, section E.4, R2).
 
 ## Usage
 

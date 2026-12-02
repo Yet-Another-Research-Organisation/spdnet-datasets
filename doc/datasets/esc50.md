@@ -76,7 +76,7 @@ fold 1. The second figure shows the mean MFCC profile of the first 8 classes.
 ## Covariance construction
 
 One symmetric positive definite (SPD) covariance per clip, over its frames
-(`audio/_features.py`, same chain as the dataset atlas):
+(`audio/_features.py`):
 
 1. Power spectrum on Hann frames of `n_fft = 2 ** round(log2(0.046 · sr))`
    samples (2 048 at 44.1 kHz, about 46 ms) with a hop of `n_fft / 4` (512).
@@ -102,8 +102,7 @@ With MFCC, 21 clips are excluded (measured on 2026-11-15):
 - 17 clips give a numerically singular covariance (condition number above
   `1e12`, from `1.2e12` to `9.8e16`): near-constant MFCC over the clip.
 
-The atlas counts 216 clips that are mostly silent; the non-silent frames of the
-others are enough.
+216 clips are mostly silent; the non-silent frames of the others are enough.
 
 With `normalize=True` (default) the covariances are multiplied by a scalar
 `s` fitted on the training part so that the geometric mean of their eigenvalues
@@ -122,7 +121,8 @@ The official 5-fold protocol of the paper is used (`split="official"`, alias
 (cyclically), train = the three other folds. With `fold=1`: 1 198 train
 (folds 3, 4, 5), 400 validation (fold 2) and 398 test (fold 1, which holds two
 of the excluded clips). The literature trains on 4 folds and tests on the
-fifth (1 600 / 400, the protocol of the atlas benchmark): merge `train` and
+fifth (1 600 train / 400 test clips, five-fold cross-validation over the
+official folds): merge `train` and
 `val` to reproduce it.
 
 Groups (`dataset.groups`) are the source Freesound recording (`src_file`):

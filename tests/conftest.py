@@ -1,7 +1,7 @@
 """Shared fixtures for spdnet-datasets tests.
 
 Real-dataset tests use the actual data under DATA_ROOT
-(``$SPDNET_DATA_ROOT``, default ``/DATA/DATASET``, laid out as
+(``$SPDNET_DATA_ROOT``, default ``~/spdnet_data``, laid out as
 ``<DOMAIN>/<Name>``) and are skipped automatically when a dataset's
 directory isn't present, rather than mocking the on-disk layout.
 """

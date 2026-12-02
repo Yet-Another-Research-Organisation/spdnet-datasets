@@ -8,7 +8,7 @@ default parameters, chosen by rules only (no benchmark):
 1. ``n_t >= 2p`` for every token, ``>= 4p`` when the data allow it;
 2. tokens that cover the whole sample, with 0 or 50 % overlap;
 3. a number of tokens S between 4 and 32;
-4. ``p`` from the atlas or the user's recommendations when they exist;
+4. ``p`` from the covariance recipe of the dataset or the user's recommendations when they exist;
 5. a degenerate token (too few observations, constant, not SPD) becomes a masked identity token.
 
 Every default can be overridden: ``CovarianceSeries(name, mode, **params)``.
@@ -65,7 +65,7 @@ class SeriesMode:
     estimator : str
         Default covariance estimator of the tokens.
     allow_small_n : bool
-        Default of ``allow_small_n``: ``True`` only for the documented derogations of R23
+        Default of ``allow_small_n``: ``True`` only for the documented derogations
         (large-p tokens with ``n_t < 2p``, Ledoit-Wolf).
     source : callable(ds, i) -> array
         Structured sample ``i`` of the wrapped loader (unscaled).
@@ -275,12 +275,12 @@ def _variant(mode, name, description, **changes):
 
 
 def _large_p_spectral(modes, windows):
-    """R23 (``real/series_large_p.py``, ``experiments/real_data.py``): spectral windows of
+    """Large p (as ``real/series_large_p.py``): spectral windows of
     48 / 64 / 96 bands, ``{p: band_step}``."""
     for p, step in windows.items():
         modes[f"spectral_w{p}"] = _variant(
             modes["spectral"], f"spectral_w{p}",
-            f"R23 large p: window of {p} bands (step {step}, end not padded, as in R23); "
+            f"large p: window of {p} bands (step {step}, end not padded); "
             "observations = the pixels",
             defaults={"band_window": p, "band_step": step, "cover": False})
     return modes
@@ -353,9 +353,8 @@ SERIES_MODES["dopnet"]["temporal"] = _variant(
     "Doppler bins in 16 bands",
     defaults={"n_channels": None}, source=_dopnet_bands, example_shape=(180, 16))
 
-# spatio_spectral of UAV-HSI-Crop, Kaggle wheat and Placenta: larger p, shorter series (R23:
-# the SPD advantage of spectral windows grows with p); band windows spread evenly over the
-# bands (band_n_windows), measured on the real samples (November 2026)
+# spatio_spectral of UAV-HSI-Crop, Kaggle wheat and Placenta: larger p, shorter series;
+# band windows spread evenly over the bands (band_n_windows), measured on the real samples (November 2026)
 SERIES_MODES["kaggle_wheat"]["spatio_spectral"] = _variant(
     SERIES_MODES["kaggle_wheat"]["spatio_spectral"], "spatio_spectral",
     "4 quadrants of 16 x 16 pixels (no overlap) x 3 windows of 48 bands spread evenly over "
@@ -451,7 +450,7 @@ def _axis_covariance(x, *, width=1 / 3, n_windows=4):
 
 
 def _windows_all_joints(x, *, joints=None, n_windows=8):
-    """R23 ``ntu_window_series``: windows of a quarter of the sequence, evenly spread, over
+    """As ``real.series_large_p.ntu_window_series``: windows of a quarter of the sequence, evenly spread, over
     the 3 x J coordinates (camera axes, not centred)."""
     J = list(joints) if joints is not None else (0, x.shape[1])
     x = x if joints is None else x[:, list(joints)]
@@ -471,7 +470,7 @@ def _skeleton_modes(shape):
         "window_p45": SeriesMode(
             "window_p45", _windows_all_joints, ("T", "J", "C"),
             {"joints": NTU_JOINTS_15, "n_windows": 8},
-            "R23 large p: 8 windows of a quarter of the sequence, evenly spread "
+            "large p: 8 windows of a quarter of the sequence, evenly spread "
             "(about 58 % overlap), 15 joints (p = 45, n_t < 2p, Ledoit-Wolf)", shape,
             family="temporal", estimator="ledoit_wolf", allow_small_n=True),
         "part": SeriesMode(

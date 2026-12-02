@@ -38,7 +38,7 @@ Splits
 ``"official"`` (= ``"recommended"``): test = official fold ``fold``,
 validation = the next fold (cyclically), train = the three others. Groups are
 the source Freesound recording (``src_file``); the official folds keep the
-takes of one recording together, except 4 recordings (measured by the atlas)
+takes of one recording together, except 4 recordings
 that span two folds.
 
 Tasks: ``task="fine"`` (50 classes) or ``task="coarse"`` (the 5 major
@@ -130,7 +130,7 @@ def fetch_esc50(data_dir=None, cache_dir=None, keep=None, estimator="scm", force
     force : bool
         Recompute every stage.
     verify : {"size", "md5", None}
-        Check of the local copy against ``MANIFEST_NAS.tsv``.
+        Check of the local copy against its manifest (``MANIFEST.tsv``).
     features : {"mfcc", "logmel"}
     n_mfcc, n_mels : int
         Number of MFCC (p for ``mfcc``) and of mel bands (p for ``logmel``).

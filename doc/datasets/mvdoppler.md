@@ -8,7 +8,7 @@
 * - Task(s)
   - fine classification (4 walking patterns)
 * - Covariance
-  - 64×64 joint two-view covariance ("C2"), n = 256 frames (n / 2p = 2)
+  - 64×64 joint two-view covariance, n = 256 frames (n / 2p = 2)
 * - Outputs
   - cov · mean · raw (256 × 64)
 * - Samples
@@ -37,7 +37,7 @@ of 0.64 s, i.e. a 50 % overlap.
 - Source: <https://github.com/soheilhr/MVDoppler> (data on the authors' Google
   Drive; manual download). Licence: not stated in the copy.
 - The paper mainly evaluates two binary tasks (hands detection, distraction
-  detection); this loader classifies the 4 patterns, as the data atlas.
+  detection); this loader classifies the 4 patterns.
 - Local copy: `<data root>/RADAR_DOPPLER/MVDoppler/Data/<pattern>_<ID>.h5` and
   `Labels_and_metadata/design_table.csv`.
 
@@ -85,9 +85,8 @@ The histogram shows `fold0`.
 
 ## Covariance construction
 
-"C2" is the name of the joint x–y covariance in the data atlas sheet
-`mvdoppler` (C1 being the 32×32 single-view one). The paper itself defines no
-"C2" protocol; the definition below follows the atlas.
+The paper defines no covariance protocol; the loader uses the joint x–y
+covariance of the two views.
 
 1. Per view, log amplitude `log(max(a, 1e-12))`.
 2. The 128 Doppler bins are averaged by blocks of 4, giving 32 bins per view.
@@ -132,7 +131,7 @@ train = the rest. Groups are subjects.
 |---|---|---|
 | snapshots of one recording overlap by 50 % (median 13 per recording) | official folds by subject; validation flag constant per recording | none; never split snapshots at random |
 | same subject in train and test | official folds disjoint in subjects (tested) | 13 subjects only: high variance between folds |
-| 10 `exp_fname` appear in two folds (timestamps shared between subjects, atlas) | none needed: folds are defined by subject | documented |
+| 10 `exp_fname` appear in two folds (timestamps shared between subjects) | none needed: folds are defined by subject | documented |
 
 ## Supported tasks
 

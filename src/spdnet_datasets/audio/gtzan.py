@@ -6,7 +6,7 @@ excerpts: ``jazz.00054`` is missing (known corrupted file). The Hugging Face
 metadata announce 32 kHz; the real rate (22 050 Hz) is read from each WAV file.
 
 Known defects (Sturm, 2013): repetitions, mislabelings, distortions. The 14
-pairs of exact duplicates measured by the atlas (:data:`DUPLICATES`) are
+pairs of exact duplicates (identical samples, :data:`DUPLICATES`) are
 removed (the second file of each pair), which leaves 985 excerpts.
 
 Download
@@ -78,7 +78,7 @@ HF_PAGE = f"https://huggingface.co/datasets/{HF_REPO}/tree/{HF_REVISION}/data"
 N_FOLDS = 5
 GENRES = ("blues", "classical", "country", "disco", "hiphop", "jazz", "metal", "pop",
           "reggae", "rock")  # ClassLabel order of the Hugging Face export
-DUPLICATES = (  # (kept, removed): identical signals measured by the atlas
+DUPLICATES = (  # (kept, removed): identical signals
     ("pop.00054.wav", "pop.00060.wav"), ("pop.00067.wav", "pop.00071.wav"),
     ("metal.00034.wav", "metal.00094.wav"), ("metal.00042.wav", "metal.00063.wav"),
     ("disco.00098.wav", "disco.00099.wav"), ("metal.00043.wav", "metal.00064.wav"),

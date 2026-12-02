@@ -73,7 +73,7 @@ Mean spectrum of each class (`unit="pistachio"`, all 462 bands):
 
 ## Covariance construction
 
-1. **Mask of the pistachio**, the recipe of the dataset atlas: Otsu threshold
+1. **Mask of the pistachio**: Otsu threshold
    on the mean reflectance over 450–900 nm, opening (2 iterations), largest
    connected component, holes filled.
 2. **Band decimation**: one band in `decimate` is kept, the others are dropped

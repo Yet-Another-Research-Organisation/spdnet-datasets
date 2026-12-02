@@ -1,19 +1,19 @@
 """
-Covariance series from audio clips (atlas v2, sheets ESC-50, GTZAN and BirdSet XCM; same chain as the atlas
-script ``audio_common.py``): log-mel spectrogram (64 bands, window ~46 ms, hop = window / 4, floor at max - 80 dB),
+Covariance series from audio clips (ESC-50, GTZAN and BirdSet XCM; same chain as
+``audio/_features.py``): log-mel spectrogram (64 bands, window ~46 ms, hop = window / 4, floor at max - 80 dB),
 20 MFCC (orthonormal DCT-II of the log-mel bands), then one Ledoit-Wolf covariance of the 20 MFCC per time window
 of ``window_s`` seconds (step = half a window). Positions are time windows: they carry no identity of their own
 (a sound event can fall in any window).
 
-- ``pooled`` (baseline B3, no series): one covariance over the frames of the valid windows instead.
+- ``pooled`` (input of the SPDNet baseline BiMap-ReEig-BatchNorm-LogEig, no series): one covariance over the frames of the valid windows instead.
 - Clips without any valid window are dropped. Windows whose samples are more than half exact zeros (padding silence, 216 ESC-50 clips are mostly silent),
   whose covariance has a null trace, or truncated to fewer than 2p = 40 frames (clips shorter than a window)
-  become identity tokens (masked, E8); series are padded with the identity up to ``t_max``.
+  become identity tokens (masked); series are padded with the identity up to ``t_max``.
 - ESC-50: 2 000 clips of 5 s, 50 classes, 1 s windows (T = 8, n = 86 frames, n/p = 4.3); groups = source
   recording (``src_file``, the official folds never split one).
 - GTZAN: 999 excerpts of 30 s, 10 genres, 3 s windows (T = 19, n = 258 frames, n/p = 13); groups = exact
   duplicates merged (14 pairs, Sturm 2013), the artist is not available.
-- UrbanSound8K (R17): 8 732 slices of <= 4 s, 10 classes, resampled to 22.05 kHz, 1 s windows (T = 6, n = 86 frames,
+- UrbanSound8K: 8 732 slices of <= 4 s, 10 classes, resampled to 22.05 kHz, 1 s windows (T = 6, n = 86 frames,
   n/p = 4.3); groups = source recording.
 - BirdSet XCM (21 downloaded shards): 5 s crop centred on the first detected event, 1 s windows (T = 8, n = 62
   frames, n/p = 3.1); species with >= ``min_recordings`` recordings; groups = recordist.
@@ -21,7 +21,7 @@ of ``window_s`` seconds (step = half a window). Positions are time windows: they
 .. note::
    :class:`spdnet_datasets.series.CovarianceSeries` now builds these series on top of the main
    loaders (their samples, splits and groups) for ESC-50, GTZAN and BirdSet XCM (``CovarianceSeries("esc50")``); UrbanSound8K stays here only. See the guide page
-   "Covariance series". This module is kept to reproduce earlier results.
+   "Covariance series". This module is kept to reproduce the former series.
 """
 
 import glob
@@ -63,7 +63,7 @@ def _decode(blob: bytes, start_s: float | None = None, duration_s: float | None 
 def mfcc_window_series(x: np.ndarray, sr: int, window_s: float, t_max: int, pooled: bool = False) -> np.ndarray:
     """Signal -> (t_max, 20, 20) Ledoit-Wolf covariances of the 20 MFCC per time window, identity for silent windows
     and after the last window. ``pooled``: (1, 20, 20), one covariance over the frames of the valid windows
-    (baseline B3, no series; identity when none is valid)."""
+    (input of the SPDNet baseline BiMap-ReEig-BatchNorm-LogEig, no series; identity when none is valid)."""
     n_fft = int(2 ** round(np.log2(0.046 * sr)))
     hop = n_fft // 4
     if len(x) < n_fft:

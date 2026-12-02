@@ -1,4 +1,4 @@
-"""Pol-InSAR-Island on the real data: cell counts vs the atlas fiche."""
+"""Pol-InSAR-Island on the real data: cell counts vs reference counts."""
 
 import numpy as np
 import pytest
@@ -8,8 +8,8 @@ from spdnet_datasets.core.estimators import check_spd
 from spdnet_datasets.sar.pol_insar_island import CLASSES, PolInSARIslandDataset
 
 ROOT = get_data_root() / "SAR" / "Pol-InSAR-Island"
-pytestmark = [pytest.mark.real_data, pytest.mark.skipif(not ROOT.exists(), reason="Pol-InSAR-Island not available")]
-# fiche pol_insar_island: class_distribution.benchmark_cellules_union (same class order as CLASSES)
+pytestmark = [pytest.mark.real_data, pytest.mark.skipif(not ROOT.exists(), reason="Pol-InSAR-Island not available (set SPDNET_DATA_ROOT)")]
+# reference counts: union cells per class (same class order as CLASSES)
 UNION = {"tidal flat": 397, "water": 908, "coastal shrub": 151, "dense high vegetation": 62,
          "white dune": 337, "peat bog": 53, "grey dune": 960, "couch grass": 388,
          "upper saltmarsh": 433, "lower saltmarsh": 279, "sand": 773, "settlement": 292}

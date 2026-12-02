@@ -168,7 +168,7 @@ def fetch_dopnet(data_dir=None, cache_dir=None, keep=None, estimator="scm", forc
     estimator : str
         Covariance estimator.
     verify : {"size", "md5", None}
-        Check of the local copy against ``MANIFEST_NAS.tsv``.
+        Check of the local copy against its manifest (``MANIFEST.tsv``).
     energy : float
         Fraction of the training power kept in the band centred on zero Doppler.
     p : int

@@ -54,7 +54,7 @@ P48 = (tuple(f"{s}_{c}" for c in ("HH", "X", "VV")
        + ("gabor_X_f0.1", "gabor_X_f0.25", "rho_HH_VV", "rho_HV_VH"))
 
 #: Quantisation bounds (dB) of the GLCM channels: 1 and 99 % quantiles of the training cells
-#: (``recommended`` split; 2 000 pixels drawn per cell) of AIR-PolSAR-Seg, measured on BERTHA
+#: (``recommended`` split; 2 000 pixels drawn per cell) of AIR-PolSAR-Seg, measured
 #: in November 2026 with cells of 128 px (``p16``) and 256 px (``p48``).
 GLCM_BOUNDS = {
     "p16": {"SPAN": (35.11, 64.97)},

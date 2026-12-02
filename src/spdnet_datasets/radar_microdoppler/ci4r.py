@@ -32,8 +32,8 @@ but other recordings have varying yet collinear bins and the fetch raises
 Splits and leakage
 ------------------
 No official split. The participant code is not documented; it is inferred
-from the file name (characters 7-8, code ``00`` merged with ``14``, same date),
-as in the data atlas. ``splits["fold<k>"]`` is a ``GroupKFold(n_folds=4)``
+from the file name (characters 7-8, code ``00`` merged with ``14``, same date).
+``splits["fold<k>"]`` is a ``GroupKFold(n_folds=4)``
 over participants (leave-one-subject-out on 77 GHz, which has 4 codes);
 ``"recommended"`` is fold ``fold``. Validation sets are empty (only 4 to 7
 participants). Exact duplicates (``(copy)``/``(another copy)`` files, md5
@@ -261,7 +261,7 @@ def fetch_ci4r(data_dir=None, cache_dir=None, keep=None, estimator=None, force=F
     estimator : str, optional
         Covariance estimator; default per mode (``DEFAULTS``).
     verify : {"size", "md5", None}
-        Check of the local copy against ``MANIFEST_NAS.tsv``.
+        Check of the local copy against its manifest (``MANIFEST.tsv``).
     mode : {"77GHz", "xethru"}
     band : float, optional
         Central fraction of the Doppler axis kept (default per mode).

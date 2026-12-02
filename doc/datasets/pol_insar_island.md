@@ -97,8 +97,7 @@ hold:
 
 - at least `min_labelled` of its pixels are labelled: 512 for the default
   union cells, 256 for the official per-split cells;
-- the majority class holds at least `purity=0.75` of them, the atlas
-  definition.
+- the majority class holds at least `purity=0.75` of them.
 
 The union cells, built on the train and test labels merged, number 5 033 in
 52 blocks of 512 m.
@@ -150,9 +149,9 @@ cells.
 
 **Official split.** The official train and test labels form a 256 × 256 px
 checkerboard, so neighbouring cells sit on both sides. The loader raises a
-`UserWarning`, and the scores are optimistic: the atlas measures +0.03 to
-+0.08 of balanced accuracy. The official cells follow the atlas definition
-(≥ 256 labelled pixels), which reproduces its 3 315 / 3 403 cells; at ≥ 512
+`UserWarning`, and the scores are optimistic (by +0.03 to +0.08 of balanced accuracy). The
+official cells need ≥ 256 labelled
+pixels, which gives 3 315 / 3 403 cells; at ≥ 512
 pixels there would be only 2 380 / 2 529.
 
 ```{dataset-figure} pol_insar_island/split_map

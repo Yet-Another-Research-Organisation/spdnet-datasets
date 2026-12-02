@@ -47,10 +47,10 @@ Direct, no account: Zenodo record
 `imagettes/`, `fetch_placenta()` downloads the four zips of the annotated images
 P007-P101 (7.86 GB, md5 of the record checked) into
 `<cache>/Hyperspectral_Placenta_Dataset/downloads/` and rebuilds the windows with
-`utils.placenta_preprocess.build_windows` (same rule as the LISTIC extraction,
-written image by image). On BERTHA the rebuild gives the same 77 203 windows of
-81 images, and the 24 519 windows of P007-P030 are bit-identical to the local
-copy. The other files of the record (16.7 GB) are not used.
+`utils.placenta_preprocess.build_windows` (same rule as the prepared `imagettes/`
+windows, written image by image). The rebuild gives the same 77 203 windows of
+81 images, and the 24 519 windows of P007-P030 are bit-identical to the
+prepared `imagettes/` windows. The other files of the record (16.7 GB) are not used.
 
 ```python
 fetch_placenta(archive="~/Downloads/placenta")  # folder with the four zips or their folders
@@ -95,7 +95,7 @@ class, probably a filter change of the sensor.
 2. **Observations**: the 576 pixels of the window. Windows with fewer than 2p
    valid pixels would be discarded: none are.
 3. **Estimator**: SCM (sample covariance matrix) by default. **341 SCM are
-   singular** (0.44 %, the atlas says 0.45 %); they are discarded and counted
+   singular** (0.44 %); they are discarded and counted
    in `info["excluded_not_spd"]`. Another estimator (`"ledoit_wolf"`, ...)
    may keep them. The splits are drawn on the list of all windows, so two
    estimators share the same test images.

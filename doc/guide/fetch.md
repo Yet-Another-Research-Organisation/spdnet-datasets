@@ -15,7 +15,7 @@ bunch.covariances.shape, bunch.labels, bunch.groups, bunch.splits
 
 | Variable | Default | Content |
 |---|---|---|
-| `SPDNET_DATA_ROOT` | `/DATA/DATASET` | read-only copies of the datasets, `<DOMAIN>/<Name>/` |
+| `SPDNET_DATA_ROOT` | `~/spdnet_data` | read-only copies of the datasets, `<DOMAIN>/<Name>/` |
 | `SPDNET_CACHE_DIR` | `~/.cache/spdnet_datasets` | downloads and preprocessing cache |
 
 `data_dir=` overrides the dataset directory; `cache_dir=` overrides the cache.
@@ -41,9 +41,39 @@ Downloads are written to a `.part` file, resumed with HTTP range requests, and
 renamed once complete. Their SHA-256 (or MD5) checksum is verified.
 
 Datasets already present under `SPDNET_DATA_ROOT` are **not** downloaded: the
-fetch checks the expected files and compares them to the dataset's
-`MANIFEST_NAS.tsv` (sizes; MD5 with `verify="md5"` when the manifest has it).
-The local copy is never modified.
+fetch checks the expected files and compares them to the manifest of the copy
+(sizes; MD5 with `verify="md5"` when the manifest has it). The local copy is
+never modified.
+
+### Manifest of a local copy
+
+The manifest is a tab-separated file at the root of the dataset folder,
+`MANIFEST.tsv`, with one row per file:
+
+| Column | Content |
+|---|---|
+| `path` | path relative to the dataset folder, with `/` separators |
+| `size` | size in bytes |
+| `mtime` | modification date, `YYYY-MM-DD` (informative) |
+| `md5` | optional MD5, checked with `verify="md5"` |
+
+`find_manifest(dataset_dir)` looks for `MANIFEST.tsv`, then for
+`MANIFEST_NAS.tsv` (the name used by older copies); `verify_local` and
+`check_local` use it unless `manifest=` names another file. A copy without a
+manifest is only checked for its required files.
+
+To create one, run `write_manifest` once on the complete copy (rows sorted by
+path, hidden files skipped):
+
+```python
+from spdnet_datasets.core import write_manifest
+
+write_manifest("/path/to/datasets/SAR/MSTAR_SOC")            # writes MANIFEST.tsv
+write_manifest("/path/to/copy", md5=True, out="/path/to/writable/MANIFEST.tsv")  # read-only copy
+```
+
+A manifest written elsewhere must be copied to the root of the dataset folder
+to be used.
 
 ## What is kept: `keep`
 

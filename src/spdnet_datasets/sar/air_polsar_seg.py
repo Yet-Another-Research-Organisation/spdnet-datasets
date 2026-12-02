@@ -16,7 +16,7 @@ checked on its whole overlap and the four polarisations; the rebuilt mosaic is
 checked against every patch), then cuts it into non-overlapping
 ``cell x cell`` cells: a cell is kept if it is fully covered, at least
 ``min_annotated`` of its pixels are annotated and its majority class holds
-``purity`` of them (atlas: 57 358 cells of 32 x 32 px).
+``purity`` of them.
 
 Classes (gt colours): housing (255,255,0), industrial (0,0,255), natural
 (0,255,0), land use (255,0,0), water (0,255,255), other (255,255,255); black

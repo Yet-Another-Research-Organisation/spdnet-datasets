@@ -32,7 +32,7 @@ whose dates are not provided (only the session folders).
 
 - Reference: S. D. Fabiyi *et al.*, "Varietal classification of rice seeds
   using RGB and hyperspectral images", *IEEE Access* 8, 2020. This citation
-  comes from the bibliography of the dataset atlas and was not re-verified.
+  was not re-verified.
 - Licence: unknown (ask the authors). No public mirror was identified; the
   loader reads a local copy.
 
@@ -77,7 +77,7 @@ mean-spectrum figure shows only the first 8 varieties in alphabetical order.
 
 ## Covariance construction
 
-The construction follows the atlas recipe, as did the former `series_rices`:
+The construction is the one of the former `series_rices`:
 
 1. **Calibration**: the session's dark reference is subtracted. The
    reflectance is then relative to the white panel, using only the rows above
@@ -91,16 +91,14 @@ The construction follows the atlas recipe, as did the former `series_rices`:
    p = 64. With all 256 bands, the median grain has n / p ≈ 1.7 < 2; with 64
    bands, the smallest grain (141 pixels) still has n ≥ 2p = 128. Grains
    with fewer than 2p pixels would be discarded and counted: none are.
-   Averaging was preferred to keeping one band in four: it is the atlas
-   recipe, and it reduces noise.
+   Averaging was preferred to keeping one band in four: it reduces noise.
 4. **Estimator**: SCM (sample covariance matrix) by default;
    `"ledoit_wolf"`, `"tyler"` or `"student"` are also available.
 5. **Normalisation**: covariances are scaled on the training part of `split`
    (geometric mean of the eigenvalues = 1). Means and raw pixels are
    multiplied by √s.
 
-The segmentation gives 8 803 grains. The atlas fiche gives 8 796 (48 to 54
-per cube): the small difference comes from the segmentation details.
+The segmentation gives 8 803 grains.
 
 ```{dataset-figure} rices90/cov_samples
 ```
@@ -130,7 +128,7 @@ variety. The grains of a cube are never split between train and test.
 | Risk | Measure | Residual |
 |---|---|---|
 | grains of one cube on both sides | train and test come from different bundles; checked by the real-data test | none for test |
-| **variety confounded with session**: for 73 of 90 varieties, both bundles share their session | `cross_session` test (17 varieties) | `bundle` scores mix variety and session. The atlas measures a TS-LR (tangent-space logistic regression) OA (overall accuracy) of 0.516 on same-session test grains, but 0.016 on the 17 cross-session varieties (chance: 0.011) |
+| **variety confounded with session**: for 73 of 90 varieties, both bundles share their session | `cross_session` test (17 varieties) | `bundle` scores mix variety and session. A TS-LR (tangent-space logistic regression) baseline reaches an OA (overall accuracy) of 0.516 on same-session test grains, but 0.016 on the 17 cross-session varieties (chance: 0.011) |
 | validation drawn from the training cubes | documented | validation is optimistic; do not use it to report results |
 
 ## Supported tasks

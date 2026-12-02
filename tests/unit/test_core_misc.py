@@ -1,5 +1,6 @@
 """core.config, core.normalize, core.outputs, core.tasks, core.splits."""
 
+import warnings
 from pathlib import Path
 
 import numpy as np
@@ -13,6 +14,7 @@ from spdnet_datasets.core import (
     assert_no_window_overlap,
     balance_indices,
     class_weights,
+    config,
     dataset_path,
     geometric_scale,
     get_cache_dir,
@@ -28,13 +30,34 @@ from spdnet_datasets.core import (
 def test_config_defaults_and_env(monkeypatch, tmp_path):
     monkeypatch.delenv("SPDNET_DATA_ROOT", raising=False)
     monkeypatch.delenv("SPDNET_CACHE_DIR", raising=False)
-    assert get_data_root() == Path("/DATA/DATASET")
+    monkeypatch.setattr(config, "_warned_default_root", True)  # warning covered below
+    assert get_data_root() == Path("~/spdnet_data").expanduser()
     assert get_cache_dir() == Path("~/.cache/spdnet_datasets").expanduser()
     monkeypatch.setenv("SPDNET_DATA_ROOT", str(tmp_path / "root"))
     monkeypatch.setenv("SPDNET_CACHE_DIR", str(tmp_path / "cache"))
     assert dataset_path("SAR", "MSTAR_SOC") == tmp_path / "root" / "SAR" / "MSTAR_SOC"
     assert get_cache_dir() == tmp_path / "cache"
     assert dataset_path("SAR", "X", data_dir=tmp_path) == tmp_path
+
+
+def test_default_data_root_warns_once(monkeypatch):
+    monkeypatch.delenv("SPDNET_DATA_ROOT", raising=False)
+    monkeypatch.setattr(config, "_warned_default_root", False)
+    with pytest.warns(UserWarning, match="SPDNET_DATA_ROOT is not set") as record:
+        get_data_root()
+        dataset_path("SAR", "MSTAR_SOC")
+    assert len([w for w in record if "SPDNET_DATA_ROOT" in str(w.message)]) == 1
+    assert "data_dir=" in str(record[0].message)
+
+
+def test_data_root_silent_when_set_or_explicit(monkeypatch, tmp_path):
+    monkeypatch.setattr(config, "_warned_default_root", False)
+    monkeypatch.setenv("SPDNET_DATA_ROOT", str(tmp_path))
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        assert get_data_root() == tmp_path
+        monkeypatch.delenv("SPDNET_DATA_ROOT")
+        assert dataset_path("SAR", "X", data_dir=tmp_path) == tmp_path
 
 
 # --- normalize --------------------------------------------------------------

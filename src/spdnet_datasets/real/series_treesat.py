@@ -1,5 +1,5 @@
 """
-Covariance series from TreeSatAI-Time-Series (data atlas, chapter 21): one series per 60 m patch, one token per
+Covariance series from TreeSatAI-Time-Series: one series per 60 m patch, one token per
 calendar month (T = 12, position = month). A token is the 10 x 10 Ledoit-Wolf covariance of the Sentinel-2
 bands B02-B12 over the clear pixels (snow and cloud probability both 0, 10 bands finite and positive) of all the
 acquisitions of that month (36 pixels per date), diagonally loaded by 1e-6 tr(C) / p. A month with fewer than
@@ -26,7 +26,7 @@ MIN_PIXELS = 2 * N_BANDS
 
 def treesat_patch(path: str, estimator: str = "ledoit_wolf", pooled: bool = False) -> tuple[np.ndarray, np.ndarray]:
     """One .h5 patch -> (12, 10, 10) monthly covariances (identity when < 20 clear pixels), clear pixels per month.
-    ``pooled``: (1, 10, 10), one covariance over the clear pixels of the valid months (baseline B3, no series)."""
+    ``pooled``: (1, 10, 10), one covariance over the clear pixels of the valid months (input of the SPDNet baseline BiMap-ReEig-BatchNorm-LogEig, no series)."""
     import h5py
 
     with h5py.File(path, "r") as h5:

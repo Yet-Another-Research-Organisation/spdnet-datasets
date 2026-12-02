@@ -41,7 +41,7 @@ Share of a window shared with the next one, per cut axis:
 
 ## Measured statistics
 
-Measured on the real data (BERTHA, December 2026, default parameters, SCM, every sample:
+Measured on the real data (December 2026, default parameters, SCM, every sample:
 the 52 nuts, 2 541 tokens; the loader excludes none and no token is masked).
 
 | Mode | Samples | S (max / median) | p | n_t (median, min) | n_t / p | SPD tokens | κ (5 / 50 / 95 %) |

@@ -43,7 +43,7 @@ Share of a window shared with the next one, per cut axis:
 
 ## Measured statistics
 
-Measured on the real data (BERTHA, November 2026, default parameters of each mode,
+Measured on the real data (November 2026, default parameters of each mode,
 `describe()`): number of samples, tokens per series, observations per token among the
 unmasked tokens, fraction of SPD (unmasked) tokens and condition number κ of the unmasked
 tokens. Samples: the series exposed (samples whose tokens are all masked are left out and
@@ -58,12 +58,6 @@ counted; samples in no part of the recommended split, such as a guard band, are 
 
 - `temporal`: none.
 - `spectro_temporal`: built by name, the loader gets `features="logmel"`.
-
-## Known limits
-
-On ESC-50, GTZAN and BirdSet the SPD transformer has no advantage over its
-Euclidean mirror (equal on GTZAN and BirdSet, mirror ahead by 1.8 points on ESC-50; SPD transformer study, extended report of 2026-11-27,
-section 11.6, R10).
 
 ## Usage
 

@@ -1,4 +1,4 @@
-"""MVDoppler on the real copy: counts compared with the atlas sheet ``mvdoppler``."""
+"""MVDoppler on the real copy: counts compared with reference values."""
 
 import numpy as np
 import pytest
@@ -15,7 +15,7 @@ from tests.conftest import dataset_dir, skip_if_missing
 pytestmark = pytest.mark.real_data
 ROOT = dataset_dir("RADAR_DOPPLER", "MVDoppler")
 
-# atlas sheet mvdoppler: n_samples per fold and subjects per fold
+# reference counts: samples per fold and subjects per fold
 FOLDS = {0: 11403, 1: 13741, 2: 12688, 3: 17004}
 SUBJECTS = {0: {4, 6, 11}, 1: {2, 8, 10}, 2: {1, 7, 9}, 3: {0, 3, 5, 12}}
 CLASS_TOTAL = {"normal": 14570, "phone_call": 13152, "pockets": 13266, "texting": 13848}

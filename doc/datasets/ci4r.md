@@ -96,7 +96,7 @@ eigenvalues = 1), the means and raw spectrograms by √s.
 
 There is no official split. The participant code is not documented; it is
 inferred from the file name (characters 7–8), with code `00` merged into `14`
-(same date), as in the data atlas. `splits["fold<k>"]` is a `GroupKFold(4)`
+(same date). `splits["fold<k>"]` is a `GroupKFold(4)`
 over participants; validation parts are empty (only 4 to 7 participant codes).
 `"recommended"` is `fold<fold>` (`fold=0` by default).
 
@@ -117,7 +117,7 @@ the split at least as strict as a split by date.
 | same participant in train and test | participant-grouped folds (LOSO in 77 GHz) | participant inferred from the file name (undocumented) |
 | exact duplicate files | `(copy)` files removed (MD5) | none |
 | xethru codes 05, 11, 18 (February 2019 sessions, 50 files, few classes) | documented only | participant and class partly confounded |
-| random split | not offered | the atlas measured 0.66 (LOSO) against 0.81 (random) accuracy with the same model |
+| random split | not offered | the same model gives 0.66 accuracy with a leave-one-subject-out split against 0.81 with a random split |
 
 ## Supported tasks
 
@@ -192,8 +192,7 @@ xe = CI4RDataset(mode="xethru", return_raw=True)       # Ledoit-Wolf 32x32 by de
 
 - `modality=` is a deprecated alias of `mode=`. The 24 GHz mode is no longer
   available.
-- The precomputed `cov/` matrices (236×236; 75 % SPD in 77 GHz, 0 % in xethru
-  according to the atlas audit) are no longer read.
+- The precomputed `cov/` matrices (236×236; 75 % SPD in 77 GHz, 0 % in xethru) are no longer read.
 - `scaling_factor` is replaced by `normalize=True`.
 - `subset=None` is the default: the instance holds every sample and
   `dataset.splits` indexes it.

@@ -1,4 +1,4 @@
-"""Loaders of the R17 bilan (BreizhCrops, MVDoppler, UrbanSound8K, PASTIS-R S2 + S1): shapes, SPD tokens, official splits, and the same
+"""Series loaders of BreizhCrops, MVDoppler, UrbanSound8K and PASTIS-R (S2 + S1): shapes, SPD tokens, official splits, and the same
 samples with and without series (``pooled``). Skipped when the data is not on this machine."""
 
 import os
@@ -31,7 +31,7 @@ def _check(series, pooled, T, p):
     assert np.all(np.linalg.eigvalsh(flat[:, 0]) > 0)
 
 
-@pytest.mark.skipif(not os.path.isdir(BREIZHCROPS), reason="BreizhCrops not available")
+@pytest.mark.skipif(not os.path.isdir(BREIZHCROPS), reason="BreizhCrops not available (set SPDNET_DATA_ROOT)")
 def test_breizhcrops_quarters():
     caps = (60, 20, 30)
     with pytest.raises(InsufficientSamplesError):  # 3 clear dates per quarter for p = 4: derogation
@@ -40,7 +40,7 @@ def test_breizhcrops_quarters():
            breizhcrops_series(caps=caps, pooled=True, allow_small_n=True), 4, 4)
 
 
-@pytest.mark.skipif(not os.path.isdir(MVDOPPLER), reason="MVDoppler not available")
+@pytest.mark.skipif(not os.path.isdir(MVDOPPLER), reason="MVDoppler not available (set SPDNET_DATA_ROOT)")
 def test_mvdoppler_windows():
     caps = (40, 12, 20)
     series = mvdoppler_series(caps=caps, jobs=1)
@@ -48,7 +48,7 @@ def test_mvdoppler_windows():
     assert len(series[1]) <= sum(caps)  # floor of the per-class quotas
 
 
-@pytest.mark.skipif(not os.path.isdir(f"{AUDIO_ROOT}/UrbanSound8K"), reason="UrbanSound8K not available")
+@pytest.mark.skipif(not os.path.isdir(f"{AUDIO_ROOT}/UrbanSound8K"), reason="UrbanSound8K not available (set SPDNET_DATA_ROOT)")
 def test_urbansound8k_resampled_windows():
     blob = open(f"{AUDIO_ROOT}/UrbanSound8K/audio/fold5/100852-0-0-25.wav", "rb").read()  # 4 s slice
     series = _series_job((blob, None, 1.0, 6, False, 22050))
@@ -56,7 +56,7 @@ def test_urbansound8k_resampled_windows():
     assert np.all(np.linalg.eigvalsh(series) > 0)
 
 
-@pytest.mark.skipif(not os.path.isdir(PASTIS), reason="PASTIS-R not available")
+@pytest.mark.skipif(not os.path.isdir(PASTIS), reason="PASTIS-R not available (set SPDNET_DATA_ROOT)")
 def test_pastis_fusion_periods():
     caps = (40, 12, 20)
     series = pastis_fusion_series(caps=caps, jobs=1)

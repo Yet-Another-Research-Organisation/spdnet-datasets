@@ -15,7 +15,7 @@ wrong (zone 30, origin 0). FP1 and FP2 overlap on 728 m.
 Sample unit: a non-overlapping 32 x 32 px cell of a flight path, labelled by its
 majority class when at least 512 of its pixels are labelled (256 for the
 official per-split cells) and the majority class holds ``purity`` (0.75) of
-them (atlas definition).
+them.
 
 Representations (``representation``)
 -------------------------------------
@@ -56,7 +56,7 @@ Splits
 - ``"official"`` (with ``cells="official"``): cells built separately on the
   official ``label_train`` and ``label_test`` pixels. Train and test form a
   256 x 256 px checkerboard: neighbouring cells sit on both sides and the
-  scores are optimistic (atlas: +0.03 to +0.08 of balanced accuracy).
+  scores are optimistic (+0.03 to +0.08 of balanced accuracy).
 
 Download
 --------
@@ -394,7 +394,7 @@ def fetch_pol_insar_island(data_dir=None, cache_dir=None, keep=None, estimator="
     min_labelled : int, optional
         Labelled pixels required in a cell. Default: half the cell (512) for
         union cells, a quarter (256) for official cells, where each split only
-        holds part of the labels (atlas counts: 5033 / 3315 + 3403 cells).
+        holds part of the labels (5033 / 3315 + 3403 cells).
 
     Returns
     -------

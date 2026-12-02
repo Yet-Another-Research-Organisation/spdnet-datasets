@@ -18,7 +18,7 @@ along the leaf times 5 windows of 48 bands (30 tokens, `p = 48`). The 5 band win
 first version left 4 bands unused between two windows; `band_n_windows=4` gives them back). The source is the whole image (`HyperLeafDataset.structured_raw`) and only the leaf
 pixels are observations: a spatial window holds far fewer than 2 784 of them, and a token with
 fewer than `2p` leaf pixels is masked. The `spatial` mode keeps the 204 bands (`2p = 408`).
-`spectral_w48`, `spectral_w64` and `spectral_w96` are the R23 large-p series (step 16).
+`spectral_w48`, `spectral_w64` and `spectral_w96` are the large-p series (step 16).
 
 ## Diagrams
 
@@ -69,7 +69,7 @@ Share of a window shared with the next one, per cut axis:
 
 ## Measured statistics
 
-Measured on the real data (BERTHA, November 2026, default parameters of each mode,
+Measured on the real data (November 2026, default parameters of each mode,
 `describe()`): number of samples, tokens per series, observations per token among the
 unmasked tokens, fraction of SPD (unmasked) tokens and condition number κ of the unmasked
 tokens. Samples: the series exposed (samples whose tokens are all masked are left out and
@@ -87,11 +87,6 @@ counted; samples in no part of the recommended split, such as a guard band, are 
 ## Restrictions
 
 None: every mode works with the loader's default settings (built by name, the loader estimates its own covariance with Ledoit-Wolf, see {doc}`/guide/series`).
-
-## Known limits
-
-With windows of p ≥ 45 bands, the SPD transformer diverges at learning
-rate 1e-3 on 10 of the 12 caches of the study; use 1e-4 (SPD transformer study, extended report of 2026-11-27, section 12.5, R23).
 
 ## Usage
 

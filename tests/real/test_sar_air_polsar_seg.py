@@ -1,4 +1,4 @@
-"""AIR-PolSAR-Seg on the real data: mosaic and cells vs the atlas fiche."""
+"""AIR-PolSAR-Seg on the real data: mosaic and cells vs reference counts."""
 
 import hashlib
 
@@ -11,15 +11,14 @@ from spdnet_datasets.sar.air_polsar_seg import AIRPolSARSegDataset
 
 ROOT = get_data_root() / "SAR" / "AIR-PolSAR-Seg"
 pytestmark = [pytest.mark.real_data, pytest.mark.slow,
-              pytest.mark.skipif(not ROOT.exists(), reason="AIR-PolSAR-Seg not available")]
-# fiche air_polsar_seg: benchmark_cellules_32x32
+              pytest.mark.skipif(not ROOT.exists(), reason="AIR-PolSAR-Seg not available (set SPDNET_DATA_ROOT)")]
+# reference counts: 32 x 32 cells per class
 CELLS = {"housing": 23634, "industrial": 11598, "natural": 16125, "land use": 677, "water": 4116, "other": 1208}
 
 
 def test_mosaic_cells_and_groups():
-    """The atlas found 1241 overlapping pairs and 15 components; the grid probing here
-    finds the same 1241 pairs plus 92 exact overlaps (>= 5250 px), merging them into 11
-    consistent components, so the cell grid and counts differ slightly (< 2 % per class)."""
+    """The grid probing finds 1241 overlapping pairs plus 92 exact overlaps (>= 5250 px),
+    which form 11 consistent components."""
     ds = AIRPolSARSegDataset(return_mean=True, verbose=False)
     assert len(ds.overlaps) == 1333
     assert ds.positions["component"].nunique() == 11

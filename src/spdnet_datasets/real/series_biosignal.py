@@ -1,5 +1,5 @@
 """
-Covariance series from the UEA multivariate archive (EEG, R22): one covariance of the channels per time window.
+Covariance series from the UEA multivariate archive (EEG): one covariance of the channels per time window.
 
 - Token: channels standardised by their standard deviation over the training trials (statistics of the train rows only,
   after the validation carve), centred within each window, Ledoit-Wolf covariance over the window samples.

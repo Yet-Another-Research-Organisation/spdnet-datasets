@@ -191,7 +191,7 @@ def test_otsu_threshold_separates_two_modes():
 
 
 @pytest.mark.real_data
-@pytest.mark.skipif(not Path(DEEPHS).is_dir(), reason="DeepHS-Fruit not available")
+@pytest.mark.skipif(not Path(DEEPHS).is_dir(), reason="DeepHS-Fruit not available (set SPDNET_DATA_ROOT)")
 def test_deephs_series_shapes_and_groups():
     import numpy as np
 
@@ -215,7 +215,7 @@ def test_jet_to_scalar_inverts_the_colour_map():
 
 
 @pytest.mark.real_data
-@pytest.mark.skipif(not Path(CI4R).is_dir(), reason="CI4R-MULTI3 not available")
+@pytest.mark.skipif(not Path(CI4R).is_dir(), reason="CI4R-MULTI3 not available (set SPDNET_DATA_ROOT)")
 def test_ci4r_series_shapes():
     import numpy as np
 

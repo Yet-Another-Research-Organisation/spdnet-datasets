@@ -61,7 +61,7 @@ def _row(name, mode):
             format_overlap(overlap), _defaults(mode)]
 
 
-NOTE = ("† below 2: a documented derogation (R23 large p), Ledoit-Wolf and "
+NOTE = ("† below 2: a documented derogation (large p), Ledoit-Wolf and "
         "`allow_small_n=True` by default.")
 NOTE_DATA = ("‡ upper bound: the windows depend on the sample (only those entirely inside "
              "the object are kept); measured S on the dataset's series page.")

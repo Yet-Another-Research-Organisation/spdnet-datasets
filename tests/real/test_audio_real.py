@@ -1,18 +1,19 @@
-"""ESC-50, GTZAN and BirdSet XCM against the local copies and their atlas sheets.
+"""ESC-50, GTZAN and BirdSet XCM against the local copies and their reference counts.
 
-The counts come from the atlas (``catalog.json`` next to the data root). Tests
+The counts come from ``reference_counts.json`` (counted once on the full copies). Tests
 that decode every recording are marked ``slow``; with a warm cache
 (``SPDNET_CACHE_DIR``) they only read the cached covariances.
 """
 
 import json
 from collections import Counter
+from pathlib import Path
 
 import numpy as np
 import pytest
 
 from spdnet_datasets.core import assert_no_leakage
-from tests.conftest import DATA_ROOT, dataset_dir, skip_if_missing
+from tests.conftest import dataset_dir, skip_if_missing
 
 pytest.importorskip("pyarrow")
 pytest.importorskip("soundfile")
@@ -21,12 +22,11 @@ from spdnet_datasets.audio import birdset_xcm, esc50, gtzan  # noqa: E402
 
 pytestmark = [pytest.mark.real_data,
               pytest.mark.filterwarnings("ignore:(GTZAN|BirdSet_XCM):UserWarning")]
-CATALOG = DATA_ROOT.parent / "_atlas_v2" / "site" / "catalog.json"
+REFERENCE = Path(__file__).with_name("reference_counts.json")
 
 
 def _sheet(dataset_id):
-    skip_if_missing(CATALOG)
-    return {d["id"]: d for d in json.loads(CATALOG.read_text())["datasets"]}[dataset_id]
+    return json.loads(REFERENCE.read_text())[dataset_id]
 
 
 def _root(name):
@@ -45,15 +45,15 @@ def _check_covariances(b, p=20):
 def test_esc50_counts_match_sheet():
     sheet, index = _sheet("esc50"), esc50._index(_root("ESC-50"))
     assert len(index) == sheet["n_samples"]["total"] == 2000
-    assert dict(Counter(index["category"])) == sheet["class_distribution"]["total"]
+    assert dict(Counter(index["category"])) == sheet["class_distribution"]
     for k in range(1, 6):
-        assert (index["fold"] == k).sum() == sheet["n_samples"][f"pli {k}"]
+        assert (index["fold"] == k).sum() == sheet["n_samples"][f"fold {k}"]
 
 
 def test_esc50_official_folds_leakage_is_the_known_one():
     index = esc50._index(_root("ESC-50"))
     folds_per_source = index.groupby("src_file")["fold"].nunique()
-    assert (folds_per_source > 1).sum() == 4  # atlas: 4 of 1 524 recordings span two folds
+    assert (folds_per_source > 1).sum() == 4  # 4 of 1 524 recordings span two folds
     parts = esc50.esc50_splits(index, None, None, fold=1)["official"]
     shared = set(index["src_file"].iloc[parts["train"]]) & set(
         index["src_file"].iloc[parts["test"]])
@@ -80,10 +80,9 @@ def test_esc50_full():
 def test_gtzan_counts_and_duplicates_match_sheet():
     sheet, index = _sheet("gtzan"), gtzan._index(_root("GTZAN"))
     assert len(index) == sheet["n_samples"]["total"] == 999
-    assert dict(Counter(g for _, g in index)) == sheet["class_distribution"]["total"]
+    assert dict(Counter(g for _, g in index)) == sheet["class_distribution"]
     names = {n for n, _ in index}
     assert all(a in names and b in names for a, b in gtzan.DUPLICATES)
-    assert all(f"{a} = {b}" in sheet["known_issues"][1] for a, b in gtzan.DUPLICATES)
     assert len(names - {b for _, b in gtzan.DUPLICATES}) == 985
 
 
@@ -107,8 +106,8 @@ def test_birdset_counts_match_sheet():
     sheet = _sheet("birdset_xcm")
     index, kept = birdset_xcm._index(_root("BirdSet_XCM"))
     assert len(index) == sheet["n_samples"]["total"] == 5371
-    assert kept.sum() == sheet["n_samples"]["benchmark (espèces >= 10 enr.)"] == 5185
-    assert dict(Counter(index["label"])) == sheet["class_distribution"]["total"]
+    assert kept.sum() == sheet["n_samples"]["species_with_10_recordings"] == 5185
+    assert dict(Counter(index["label"])) == sheet["class_distribution"]
     assert index["label"][kept].nunique() == 95
 
 

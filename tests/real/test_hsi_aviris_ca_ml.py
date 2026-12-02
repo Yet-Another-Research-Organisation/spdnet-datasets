@@ -21,7 +21,8 @@ from spdnet_datasets.hyperspectral import aviris_ca_ml as A
 ROOT = Path(os.environ.get("SPDNET_AVIRIS_CA_ML_DIR") or dataset_path(A.DOMAIN, A.NAME)).expanduser()
 pytestmark = [pytest.mark.real_data,
               pytest.mark.skipif(not (ROOT / "bands.csv").exists(),
-                                 reason="AVIRIS-C CA multilabel release not available")]
+                                 reason="AVIRIS-C CA multilabel release not available "
+                                        "(set SPDNET_DATA_ROOT or SPDNET_AVIRIS_CA_ML_DIR)")]
 FOLD_WINDOWS = [413, 402, 405, 398, 416]  # dataset card
 
 

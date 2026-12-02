@@ -1,15 +1,13 @@
 """
-Covariance series from TenGeoP-SARwv (Sentinel-1A wave mode, VV, 2016; 10 ocean phenomena; atlas chapter 11).
+Covariance series from TenGeoP-SARwv (Sentinel-1A wave mode, VV, 2016; 10 ocean phenomena).
 
 Each vignette (uint16 intensity quick-look, (463..493, 431..573) pixels, GDAL ``SCALE`` / ``OFFSET`` applied) is
 centre-cropped to a common square, cut into a row-major grid of windows, and each window gives the Ledoit-Wolf
 covariance of its vectorised overlapping ``patch x patch`` patches. Unlike the other series, the positions have
-no fixed identity: an ocean phenomenon can appear anywhere in the vignette (control for the hypothesis "the SPD
-model wins when each position has its own identity").
+no fixed identity: an ocean phenomenon can appear anywhere in the vignette.
 
 The label is the class folder (F .. O), identical to the label file ``58683.txt``. Vignettes of one datatake
-(``<mission>-...-<datatake id>-<index>`` in the file name) are grouped so that a split never separates them
-(atlas recommendation).
+(``<mission>-...-<datatake id>-<index>`` in the file name) are grouped so that a split never separates them.
 """
 
 import glob
@@ -28,7 +26,7 @@ TENGEOP_MIN_SIDE = 431  # smallest side over the 37 553 vignettes (shapes range 
 
 
 def read_vignette(path: str) -> np.ndarray:
-    """uint16 GeoTIFF -> float64 intensity, value * SCALE + OFFSET from the GDAL metadata (as in the atlas)."""
+    """uint16 GeoTIFF -> float64 intensity, value * SCALE + OFFSET from the GDAL metadata."""
     import tifffile
 
     with tifffile.TiffFile(path) as tif:

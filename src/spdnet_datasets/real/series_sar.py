@@ -8,7 +8,7 @@ with a warning.
 .. note::
    :class:`spdnet_datasets.series.CovarianceSeries` now builds these series on top of the main
    loaders (their samples, splits and groups) for the log-power patches of :func:`polinsar_logpower_series` (``CovarianceSeries("pol_insar_island")``); the T6 variants stay here only. See the guide page
-   "Covariance series". This module is kept to reproduce earlier results.
+   "Covariance series". This module is kept to reproduce the former series.
 """
 
 import re
@@ -66,7 +66,7 @@ def polinsar_island_series(root: str | None = None, cell: int = 32, patch: int =
     (L then S), labels 0..11, pixels per token, and spatial groups (blocks of ``block`` m in UTM coordinates, shared by
     the two flight paths, which overlap: a block never crosses the splits).
     Cells: non-overlapping, official train and test labels merged, kept when at least half the pixels are labelled and
-    the majority class holds ``purity`` of them (definition of the atlas). Each band is divided by its mean power over
+    the majority class holds ``purity`` of them. Each band is divided by its mean power over
     the tokens of the ``fit_mask`` cells (one scalar per band, no label used), and tokens get a relative ridge of
     1e-6. Each token averages patch^2 pixels for a 12 x 12 matrix: n >= 2p is checked."""
     check_sample_size(patch * patch, 12)
@@ -117,7 +117,7 @@ def calvo_oller(mean: np.ndarray, covariance: np.ndarray) -> np.ndarray:
 def polinsar_logpower_series(root: str | None = None, cell: int = 32, patch: int = 8, purity: float = 0.75,
                              block: int = 512, bands: tuple[str, ...] = ("L", "S"), mean: bool = False,
                              fit_mask=None) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
-    """Variant C of the atlas, ViT-like: the features of a pixel are the log-powers of the 6 diagonal terms of T6 in
+    """ViT-like tokens: the features of a pixel are the log-powers of the 6 diagonal terms of T6 in
     each band (12 real features: the bands are IN the covariance, with true cross-band terms); each patch of
     ``patch`` x ``patch`` pixels of a cell gives one token, the Ledoit-Wolf covariance of its pixels (12 x 12).
     With ``mean``, the token is the Calvo-Oller embedding of (patch mean, covariance), 13 x 13: the centred covariance

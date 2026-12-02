@@ -44,7 +44,8 @@ provides the crop types.
 
 The loader reads a local copy laid out as `<root>/SITS/PASTIS-R/PASTIS-R/`
 (`DATA_S2`, `DATA_S1A`, `DATA_S1D`, `ANNOTATIONS`, `metadata.geojson`). The local
-copy is checked against `MANIFEST_NAS.tsv` (otherwise, see *Getting the data*).
+copy is checked against its manifest (`MANIFEST.tsv`, see {doc}`../guide/fetch`;
+otherwise, see *Getting the data*).
 
 ## Getting the data
 

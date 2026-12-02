@@ -1,5 +1,5 @@
 """
-Covariance series from PASTIS-R fusing Sentinel-2 and Sentinel-1 (user request 9/11, variant "B" of the R17 bilan):
+Covariance series from PASTIS-R fusing Sentinel-2 and Sentinel-1:
 one series per agricultural parcel, the observations of a covariance being the pixels of the parcel.
 
 - Periods: ``n_periods`` equal intervals of the span common to all the patches and the three sensors (T = 12, about
@@ -10,15 +10,15 @@ one series per agricultural parcel, the observations of a covariance being the p
   fold), so that the Ledoit-Wolf shrinkage towards a multiple of the identity does not erase the S2 bands
   (reflectances in 1e4 units against dB).
 - Token = Ledoit-Wolf covariance of the 14 variables over the parcel pixels (at least ``min_pixels`` = 30 > 2p).
-  A period without any acquisition of one of the sensors is an identity token (masked, E8).
-- ``pooled`` (baseline B3, no series): one covariance over the pixels x periods, (N, 1, 14, 14).
+  A period without any acquisition of one of the sensors is an identity token (masked).
+- ``pooled`` (input of the SPDNet baseline BiMap-ReEig-BatchNorm-LogEig, no series): one covariance over the pixels x periods, (N, 1, 14, 14).
 - Official folds: 1-3 train, 4 validation, 5 test, each capped by a stratified subsample drawn once (seed 0):
   ``caps`` = (train, val, test).
 
 .. note::
    :class:`spdnet_datasets.series.CovarianceSeries` has no S1 + S2 fusion mode: PASTIS-R keeps
    ``s2_dates`` only (see the guide page "Covariance series"). This module is kept to
-   reproduce earlier results.
+   reproduce the former series.
 """
 
 import ast

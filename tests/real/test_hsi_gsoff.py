@@ -21,15 +21,15 @@ def test_manifest_is_checked():
 
 
 def test_16px_extraction_reproduces_the_prepared_windows():
-    """Atlas fiche: 1106 windows of 16 x 16, counts per code in gaofeng_metadata.json."""
+    """Prepared windows: 1106 windows of 16 x 16, counts per code in gaofeng_metadata.json."""
     skip_if_missing(ROOT)
     tifffile = pytest.importorskip("tifffile")
     gt = tifffile.imread(ROOT / GROUND_TRUTH)
     assert gt.shape == (572, 906)
     pos, lab, _ = purity_grid_windows(gt, 16, 0.8)
-    fiche = {1: 309, 2: 37, 3: 40, 4: 79, 5: 204, 6: 82, 7: 27, 8: 63, 9: 71, 10: 108,
-             11: 82, 12: 4}
-    assert dict(collections.Counter(lab.tolist())) == fiche
+    reference = {1: 309, 2: 37, 3: 40, 4: 79, 5: 204, 6: 82, 7: 27, 8: 63, 9: 71, 10: 108,
+                 11: 82, 12: 4}
+    assert dict(collections.Counter(lab.tolist())) == reference
     ref = np.load(ROOT / "gaofeng_windows_positions.npy")
     assert set(map(tuple, ref.tolist())) == set(map(tuple, pos.tolist()))
 

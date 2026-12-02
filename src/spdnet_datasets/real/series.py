@@ -1,12 +1,12 @@
 """
-Covariance series from real datasets (strategies of the data atlas, chapter "Séries de covariances").
+Covariance series from real datasets.
 
 Output contract of every ``*_series`` builder (``real/series*.py``)::
 
     data, labels, n_obs, groups_or_splits[, mean]
 
 - ``data``: float64 (N, T, p, p), one series of T SPD tokens per sample. Missing tokens (padding, masked dates
-  or windows) are identity matrices (convention E8 of the atlas).
+  or windows) are identity matrices (masked).
 - ``labels``: (N,) integer classes, or float targets for a regression.
 - ``n_obs``: (N,) number of observations behind the covariances of each sample (the smallest or the median over
   its tokens when they differ; documented per builder), so that ``n >= 2p`` can be audited.
@@ -29,8 +29,8 @@ only (``fit_mask`` or the internal split, see each builder).
   evenly over the whole recording. The recordings last 8 000, 10 000 or 15 000 samples depending on the
   class: a fixed step would give a class-dependent number of tokens (a trivial leak), hence a fixed T.
 - :func:`hyperleaf_series`: HyperLeaf2024 cubes, spectral windows of b bands (step s), observations = leaf
-  pixels (non-zero), one b x b covariance per window: a series ordered by wavelength. Optional ``zones=(r, c)``
-  (R39): the leaf pixels are cut into r x c spatial zones at the quantiles of their row and column indices
+  pixels (non-zero), one b x b covariance per window: a series ordered by wavelength. Optional ``zones=(r, c)``:
+  the leaf pixels are cut into r x c spatial zones at the quantiles of their row and column indices
   (median for 2), each zone gives its own series of windows, concatenated zone by zone (row-major): T = r c T_spectral,
   and the pixel count returned is the smallest zone. A zone whose window is (almost) constant (saturated sensor,
   pixels at 65535 in the far-NIR bands: trace < 1 % of the whole-leaf window, 23 tokens of 10 cubes in HyperLeaf,
@@ -49,7 +49,7 @@ only (``fit_mask`` or the internal split, see each builder).
   official folds (1-3 train, 4 validation, 5 test) and at most a fixed number of parcels per class and fold.
 - :func:`dopnet_series`: Dop-NET hand gestures (4 cells of the training files, persons A-F), log power of the
   central Doppler bins pooled into p bands, covariances over windows of frames: variable lengths, padded with
-  the identity (E8). Also returns the person of each gesture for a split across persons.
+  the identity. Also returns the person of each gesture for a split across persons.
 - :func:`uav_series`: UAV-HSI-Crop, pre-extracted 15 x 15 windows of one scene (100 bands): spectral windows of
   b bands over the 225 pixels, as for HyperLeaf. Windows overlap on the source image, so the split unit is a
   spatial block (block x class), and windows not entirely inside their block are dropped (no shared pixel
@@ -62,7 +62,7 @@ only (``fit_mask`` or the internal split, see each builder).
 .. note::
    :class:`spdnet_datasets.series.CovarianceSeries` now builds these series on top of the main
    loaders (their samples, splits and groups) for the builders of HyperLeaf, DeepHS-Fruit, CI4R, PASTIS-R, Dop-NET, UAV-HSI-Crop and Kaggle wheat (``CovarianceSeries("hyperleaf", "spectral")``, ``CovarianceSeries("ci4r")``, ``CovarianceSeries("dopnet")``, ``CovarianceSeries("pastis_r")``...); FMCW stays here only. See the guide page
-   "Covariance series". This module is kept to reproduce earlier results.
+   "Covariance series". This module is kept to reproduce the former series.
 """
 
 import glob
@@ -77,7 +77,7 @@ from ..core.estimators import check_sample_size, check_spd, estimate_covariance
 FMCW_CLASSES = ["B", "K", "P", "G", "W", "SU", "SD", "STW", "WTS", "WTF", "FTW"]
 HYPERLEAF_CULTIVARS = ["Heerup", "Kvium", "Rembrandt", "Sheriff"]
 DEEPHS_RIPENESS = ["unripe", "perfect", "overripe"]  # "ripe" is merged into "perfect", as in deephsfruit.py
-DOPNET_CELLS = ["geste 0", "geste 1", "geste 2", "geste 3"]  # class names of the cells are ambiguous (atlas)
+DOPNET_CELLS = ["geste 0", "geste 1", "geste 2", "geste 3"]  # class names of the cells are ambiguous
 PASTIS_CLASSES = ["Meadow", "Soft winter wheat", "Corn", "Winter barley", "Winter rapeseed", "Spring barley",
                   "Sunflower", "Grapevine", "Beet", "Winter triticale", "Winter durum wheat",
                   "Fruits, vegetables, flowers", "Potatoes", "Leguminous fodder", "Soybeans", "Orchard",
@@ -329,9 +329,9 @@ def ci4r_series(
 ) -> tuple:
     """(n_images, T, p, p) covariances of the 77 GHz spectrograms over time windows, activity labels, columns
     per covariance (n_images,), recording session per image. ``pooled_cov``: one covariance over all the columns,
-    (n_images, 1, p, p) (baseline B3, no series); ``n_obs`` is then the number of columns of each image.
+    (n_images, 1, p, p) (input of the SPDNet baseline BiMap-ReEig-BatchNorm-LogEig, no series); ``n_obs`` is then the number of columns of each image.
     Every column is kept (no silent removal of the all-zero ones); a constant window (null covariance) becomes an
-    identity token (masked, E8), with a warning giving their count. ``return_mean``: also the (n_images, T, p)
+    identity token (masked), with a warning giving their count. ``return_mean``: also the (n_images, T, p)
     window means."""
     from PIL import Image
 
@@ -373,7 +373,7 @@ def pastis_series(
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray, dict]:
     """(n_parcels, n_dates, 10, 10) covariances of the Sentinel-2 bands over each parcel, at the acquisitions
     nearest an evenly spaced calendar grid; labels in 0..17; pixels per parcel; {"split": 0 train / 1 val / 2 test}.
-    ``pooled``: one covariance over the pixels of all the dates, (n_parcels, 1, 10, 10) (baseline B3, no series)."""
+    ``pooled``: one covariance over the pixels of all the dates, (n_parcels, 1, 10, 10) (input of the SPDNet baseline BiMap-ReEig-BatchNorm-LogEig, no series)."""
     import ast
     import datetime
     import json
@@ -443,8 +443,8 @@ def dopnet_series(
     max_per_cell: int | None = None,
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
     """(n_gestures, T_max, p, p) covariances of the log Doppler power over windows of frames, identity after the
-    last window; labels = cell index 0..3 of the training files (the class names of the cells are ambiguous,
-    see the data atlas: only the index is used); frames per covariance (``min(window, gesture length)``);
+    last window; labels = cell index 0..3 of the training files (the class names of the cells are ambiguous:
+    only the index is used); frames per covariance (``min(window, gesture length)``);
     person index (A-F)."""
     from scipy.io import loadmat
 
@@ -497,8 +497,8 @@ def uav_series(
 ) -> tuple:
     """(n_windows, T, b, b) spectral-window covariances, crop labels (0 .. C-1), pixels per window, spatial groups;
     with ``return_mean``, also the (n_windows, T, b) window means. Default root:
-    ``<SPDNET_DATA_ROOT>/HYPERSPECTRAL/UAV-HSI-Crop/XJM_W15_T80`` (on BERTHA the prepared windows only exist
-    outside the canonical copy: pass ``root``)."""
+    ``<SPDNET_DATA_ROOT>/HYPERSPECTRAL/UAV-HSI-Crop/XJM_W15_T80`` (pass ``root`` when the prepared windows
+    live elsewhere)."""
     root = data_root(root, "HYPERSPECTRAL", "UAV-HSI-Crop", "XJM_W15_T80")
     images = np.load(os.path.join(root, "uav_windows_data.npy"), mmap_mode="r")  # (N, w, w, bands)
     crops = np.load(os.path.join(root, "uav_windows_labels.npy")).astype(int)
@@ -536,7 +536,7 @@ def kaggle_wheat_series(
     data, labels, means = [], [], []
     for path in sorted(glob.glob(os.path.join(root, "*.tif"))):
         pixels = tifffile.imread(path).astype(np.float64)[..., :n_bands].reshape(-1, n_bands) / 65535.0
-        if not pixels.any():  # 23 patches are entirely zero (atlas)
+        if not pixels.any():  # 23 patches are entirely zero
             continue
         covariances, mean = spectral_windows(pixels, band_window, band_step, "ledoit_wolf", return_mean=True)
         data.append(covariances)

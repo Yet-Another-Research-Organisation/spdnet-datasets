@@ -124,7 +124,7 @@ often a stem repeats (1 to 6 times); it says nothing about leakage.
 | Risk | Measure | Residual |
 |---|---|---|
 | Same vehicle in train and test | none possible: SOC images one vehicle per class at 17° and 15° | **inherent**: SOC measures generalisation over 2° of depression, not recognition of new vehicles |
-| Near-identical views | none: 99.8 % of test chips have a training chip of the same class within 2° of azimuth (atlas measurement) | inherent to the protocol |
+| Near-identical views | none: 99.8 % of test chips have a training chip of the same class within 2° of azimuth | inherent to the protocol |
 | Exact duplicates | md5 checked: no file appears in both train and test | none |
 | Validation drawn from the training chips | stratified draw | the validation score is optimistic (same depression, neighbouring azimuths) |
 

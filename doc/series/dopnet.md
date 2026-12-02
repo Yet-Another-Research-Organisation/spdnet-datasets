@@ -47,7 +47,7 @@ Share of a window shared with the next one, per cut axis:
 
 ## Measured statistics
 
-Measured on the real data (BERTHA, November 2026 and December 2026, default parameters of each mode,
+Measured on the real data (November 2026 and December 2026, default parameters of each mode,
 `describe()`): number of samples, tokens per series, observations per token among the
 unmasked tokens, fraction of SPD (unmasked) tokens and condition number κ of the unmasked
 tokens. Samples: the series exposed (samples whose tokens are all masked are left out and
@@ -65,7 +65,7 @@ None: every mode works with the loader's default settings (built by name, the lo
 ## Known limits
 
 The gestures have different lengths: T varies from 1 to 21 tokens, so a model
-needs padding and masks (`collate_series`; SPD transformer study, extended report of 2026-11-27, sections 11.3 and E.7, R5).
+needs padding and masks (`collate_series`).
 
 ## Usage
 

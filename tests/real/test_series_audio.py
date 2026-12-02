@@ -1,4 +1,4 @@
-"""Audio covariance series (R10-C): window count, SPD tokens, silent windows as identity tokens."""
+"""Audio covariance series: window count, SPD tokens, silent windows as identity tokens."""
 
 import numpy as np
 

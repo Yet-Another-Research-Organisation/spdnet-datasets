@@ -1,19 +1,19 @@
 """
-Covariance series from MVDoppler (atlas v2 sheet "mvdoppler"): mmWave Doppler snapshots of 1.28 s (128 Doppler bins x
+Covariance series from MVDoppler: mmWave Doppler snapshots of 1.28 s (128 Doppler bins x
 256 frames, two radar views) of people walking with 4 patterns (normal, phone call, hands in pockets, texting).
 
-- Token (atlas series "S1_fenetres64"): view x, log amplitude, the 64 central Doppler bins averaged by 4 (p = 16),
+- Token (windows of 64 frames): view x, log amplitude, the 64 central Doppler bins averaged by 4 (p = 16),
   Ledoit-Wolf covariance over windows of 64 frames, step 32 (T = 7 time windows, n/p = 4).
-- ``pooled`` (baseline B3, no series): one covariance over the 256 frames, (N, 1, 16, 16).
+- ``pooled`` (input of the SPDNet baseline BiMap-ReEig-BatchNorm-LogEig, no series): one covariance over the 256 frames, (N, 1, 16, 16).
 - Official subject-disjoint folds (design_table.csv): folds 1 + 2 train, fold 0 validation, fold 3 test, each
   capped by a stratified subsample drawn once (seed 0): ``caps`` = (train, val, test). Snapshots of one recording
   overlap by 50 % but never cross folds. Files without the HDF5 signature are skipped (two zero-filled files in the
-  BERTHA copy, 9/11: phone_call_02515, texting_12478).
+  reference copy, 9/11: phone_call_02515, texting_12478).
 
 .. note::
    :class:`spdnet_datasets.series.CovarianceSeries` now builds these series on top of the main
    loaders (their samples, splits and groups) for MVDoppler (``CovarianceSeries("mvdoppler")``). See the guide page
-   "Covariance series". This module is kept to reproduce earlier results.
+   "Covariance series". This module is kept to reproduce the former series.
 """
 
 from multiprocessing import Pool

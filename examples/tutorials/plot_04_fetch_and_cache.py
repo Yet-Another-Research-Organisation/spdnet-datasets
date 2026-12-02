@@ -10,7 +10,7 @@ Every ``fetch_*`` function runs the same staged pipeline,
 Each stage is written under ``<cache_dir>/<name>/<stage>/<params hash>/`` and
 marked complete by a ``.done`` file; a stage whose marker exists is not run
 again. This tutorial runs the pipeline on a fake dataset whose "download" is a
-local copy, so it needs neither the network nor ``/DATA``.
+local copy, so it needs neither the network nor a local copy of the data.
 """
 
 # %%

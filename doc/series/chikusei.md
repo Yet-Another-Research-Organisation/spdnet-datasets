@@ -46,7 +46,7 @@ Share of a window shared with the next one, per cut axis:
 
 ## Measured statistics
 
-Measured on the real data (BERTHA, November 2026, default parameters of each mode,
+Measured on the real data (November 2026, default parameters of each mode,
 `describe()`): number of samples, tokens per series, observations per token among the
 unmasked tokens, fraction of SPD (unmasked) tokens and condition number κ of the unmasked
 tokens. Samples: the series exposed (samples whose tokens are all masked are left out and
@@ -61,11 +61,6 @@ counted; samples in no part of the recommended split, such as a guard band, are 
 ## Restrictions
 
 None: every mode works with the loader's default settings (built by name, the loader estimates its own covariance with Ledoit-Wolf, see {doc}`/guide/series`).
-
-## Known limits
-
-On Chikusei the Euclidean mirror beats the SPD transformer by 6.0 points
-(SPD transformer study, extended report of 2026-11-27, section 11.6, R10).
 
 ## Usage
 

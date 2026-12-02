@@ -1,7 +1,7 @@
 {
  "name": "aviris_ca_ml",
  "kwargs": {
-  "data_dir": "/home/mgallet/projets/aviris-ca-multilabel-release",
+  "data_dir": "path/to/aviris-ca-multilabel",
   "verbose": false
  },
  "split": "recommended",

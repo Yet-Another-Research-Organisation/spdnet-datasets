@@ -1,7 +1,7 @@
 """
-Covariance series from AVIRIS-C CA TS14 MIX (data atlas): 2034 windows of 600 m (32 x 32 pixels) over California,
+Covariance series from AVIRIS-C CA TS14 MIX: 2034 windows of 600 m (32 x 32 pixels) over California,
 14 acquisition dates, 224 bands (166 clean ones: 424-1293, 1483-1772 and 2038-2437 nm), label = proportions of 13
-land-cover classes (CDL). Here a pure classification task with fewer classes (user request, 14/11): the proportions
+land-cover classes (CDL). Here a pure classification task with fewer classes: the proportions
 are summed into 7 groups and a window is kept when its dominant group covers at least ``purity`` of it.
 
 :func:`aviris_mix_series` builds "spectral ViT" / "spatial ViT" series: for every valid date, the window is cut into
@@ -46,7 +46,7 @@ def aviris_mix_selection(root: str | None = None, purity: float = 0.5, min_dates
     out["label"], out["share"] = shares.to_numpy().argmax(1), shares.to_numpy().max(1)
     out["file"] = [f"{root}/windows/{w}_{d}.npz" for w, d in zip(labels.window_id, labels.dominant, strict=True)]
     keep = (out.share >= purity) & (out.n_ok_dates >= min_dates) & (out.share >= labels.p_autre)
-    if target == "proportions":  # R55: every window with enough dates, the 13 proportions as regression targets
+    if target == "proportions":  # every window with enough dates, the 13 proportions as regression targets
         keep = out.n_ok_dates >= min_dates
         out[AVIRIS_MIX_PROPORTIONS] = labels[AVIRIS_MIX_PROPORTIONS]
     return out[keep].reset_index(drop=True)
@@ -70,7 +70,7 @@ def aviris_mix_series(root: str | None = None, purity: float = 0.5, min_dates: i
     selection = aviris_mix_selection(root, purity, min_dates, target)
     fit = resolve_fit_mask(fit_mask, len(selection), selection)
     bands = np.flatnonzero(pd.read_csv(f"{root}/meta/bands.csv").clean.to_numpy() == 1)[::step]
-    if n_bands is not None:  # R55: decimation to n_bands clean bands evenly spread over the spectrum
+    if n_bands is not None:  # decimation to n_bands clean bands evenly spread over the spectrum
         bands = bands[np.round(np.linspace(0, len(bands) - 1, n_bands)).astype(int)]
     starts = spectral_groups(len(bands), width, n_groups)
     mask = np.load(f"{root}/meta/date_mask.npz")

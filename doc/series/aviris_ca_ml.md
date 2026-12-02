@@ -62,7 +62,7 @@ Share of a window shared with the next one, per cut axis:
 
 ## Measured statistics
 
-Measured on the real data (BERTHA, December 2026, default parameters of each mode,
+Measured on the real data (December 2026, default parameters of each mode,
 `describe()`): number of samples, tokens per series, observations per token among the
 unmasked tokens, fraction of SPD (unmasked) tokens and condition number κ of the unmasked
 tokens. Samples: the series exposed (samples whose tokens are all masked are left out and
@@ -79,12 +79,8 @@ counted; samples in no part of the recommended split, such as a guard band, are 
 
 ## Known limits
 
-In the transformer study, p = 166 with T = 14 ran out of GPU memory
-(SPD transformer study, extended report of 2026-11-27, section 15.6, R53), and p = 83 with T = 56 failed in float32 (Cholesky) and took
-760 s per epoch in float64 (SPD transformer study, extended report of 2026-11-27, sections 15.16 and 15.19, R62 and R62b). So `dates`
-(p = 155) is for large-p studies, and `dates_blocks` (p = 78, T = 56) is the practical
-one. 353 windows only, 9 classes of 28 to 77 windows: barren has a single window in fold 1 and
-evergreen_forest 2 in fold 4, so a test or validation fold holds very few of them.
+353 windows only, 9 classes of 28 to 77 windows: barren has a single window
+in fold 1 and evergreen_forest 2 in fold 4, so a test or validation fold holds very few of them.
 
 ## Usage
 

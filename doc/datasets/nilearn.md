@@ -139,7 +139,7 @@ regions. In ABIDE, `T` is fixed by each site's scanning protocol: the median is
 176, with a range of 78 (OHSU) to 316. The rule therefore drops whole sites,
 not random subjects.
 
-The table below was measured on BERTHA on 2026-11-15, on the 871
+The table below was measured on 2026-11-15, on the 871
 quality-checked subjects (PCP `cpac`, `nofilt_noglobal`).
 
 - "T ≥ 2p" counts all 871 subjects. Its median T is that of the subjects
@@ -290,7 +290,7 @@ are excluded, which leaves 38, 19 with ADHD and 19 controls, in 5 sites:
   of an accuracy of 0.5 is about ±0.35: one `site_grouped` score says nothing.
 - Use the 5 `site_fold_<k>` folds with `cross_validate_folds`, and report the
   mean, the interval and the permutation p-value.
-- Measured on BERTHA (2026-11-19), MSDL, tangent space + standard scaling +
+- Measured on 2026-11-19, MSDL, tangent space + standard scaling +
   logistic regression (C = 0.1, balanced class weights): balanced accuracy
   per left-out site KKI 0.33, NYU 0.75, NeuroImage 0.38, OHSU 0.63,
   Peking 0.13; mean **0.44**, 95 % CI [0.29, 0.61], permutation p = 0.75
@@ -359,7 +359,7 @@ OpenNeuro and its fMRIPrep 1.0.4 derivatives.
   411 000 files). Only the files matched by `DS000030_FILES` are passed to
   `fetch_openneuro_dataset`: `participants.tsv` and, per subject,
   `derivatives/fmriprep/sub-<id>/func/sub-<id>_task-rest_bold_space-MNI152NLin2009cAsym_preproc.nii.gz`
-  and `sub-<id>_task-rest_bold_confounds.tsv`. On BERTHA (2026-11-19) these 523 files
+  and `sub-<id>_task-rest_bold_confounds.tsv`. On 2026-11-19 these 523 files
   took **25.8 GB** and 28 minutes to download (about 99 MB per subject).
   `fetch_openneuro_dataset` also adds symbolic links with the newer BIDS
   derivative names; the adapter reads the original files.
@@ -384,7 +384,7 @@ OpenNeuro and its fMRIPrep 1.0.4 derivatives.
   `scanner_35426`), and `cross_validate_folds` permutes the labels within each
   scanner.
 
-Measured on BERTHA (2026-11-19), 261 subjects, MSDL, `cross_validate_folds`
+Measured on 2026-11-19, 261 subjects, MSDL, `cross_validate_folds`
 on the 5 `stratified_fold_<k>` folds, tangent space + standard scaling +
 logistic regression (C = 0.1, balanced class weights), 1 000 permutations
 within scanners. κ (condition number) of the covariances: median 544, range

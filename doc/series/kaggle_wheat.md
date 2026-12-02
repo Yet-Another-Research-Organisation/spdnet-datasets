@@ -16,8 +16,8 @@ The modes and their defaults come from the registry; the first one is the defaul
 times 3 windows of 48 bands spread evenly over the 107 (`band_n_windows=3`: starts 0, 30, 59,
 about 39 % overlap): 12 tokens of p = 48, n_t = 256 (n/p = 5.3), Ledoit-Wolf. It replaces the
 former quadrants × windows of 16 bands (28 tokens). The loader drops the 8 first and 10 last
-bands (107 bands), whereas R23 used the first 125: `spectral_w48` and `spectral_w64` (windows
-of 48 or 64 bands at step 8) give 8 and 6 tokens instead of 10 and 8.
+bands (107 bands), whereas `real.series.kaggle_wheat_series` used the first 125:
+`spectral_w48` and `spectral_w64` (windows of 48 or 64 bands at step 8) give 8 and 6 tokens instead of 10 and 8.
 
 ## Diagrams
 
@@ -62,7 +62,7 @@ Share of a window shared with the next one, per cut axis:
 
 ## Measured statistics
 
-Measured on the real data (BERTHA, November 2026 and December 2026, default parameters of each mode,
+Measured on the real data (November 2026 and December 2026, default parameters of each mode,
 `describe()`): number of samples, tokens per series, observations per token among the
 unmasked tokens, fraction of SPD (unmasked) tokens and condition number κ of the unmasked
 tokens. Samples: the series exposed (samples whose tokens are all masked are left out and
@@ -83,8 +83,7 @@ None: every mode works with the loader's default settings (built by name, the lo
 ## Known limits
 
 `spatio_spectral` (p = 48, n/p = 5.3): a few quadrants have fewer valid
-pixels (101 at least, 2.1p); not evaluated in the transformer study (R23 evaluated the
-`spectral_w48` and `spectral_w64` windows: +9.0 points over the mirror at p = 64).
+pixels (101 at least, 2.1p).
 
 ## Usage
 

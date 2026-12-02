@@ -107,14 +107,18 @@ The datasets are read from a read-only copy, or fetched into a writable cache:
 
 | Variable | Default | Role |
 |---|---|---|
-| `SPDNET_DATA_ROOT` | `/DATA/DATASET` | read-only copies, laid out as `<DOMAIN>/<Name>/` |
+| `SPDNET_DATA_ROOT` | `~/spdnet_data` | read-only copies, laid out as `<DOMAIN>/<Name>/` |
 | `SPDNET_CACHE_DIR` | `~/.cache/spdnet_datasets` | downloads, preprocessed tensors, covariances |
 | `SPDNET_OPEN_BROWSER` | `1` | `0` never opens the dataset page for a manual download |
 
 ```bash
-export SPDNET_DATA_ROOT=/DATA/DATASET            # shared copy (if any)
+export SPDNET_DATA_ROOT=/path/to/datasets         # shared copy (if any)
 export SPDNET_CACHE_DIR=/scratch/$USER/spdnet    # a large, fast disk
 ```
+
+When `SPDNET_DATA_ROOT` is not set, the default `~/spdnet_data` is used and a
+`UserWarning` (once per process) says so; set the variable or pass `data_dir=`
+to silence it.
 
 Every `fetch_<name>()` and every dataset class also accepts `data_dir=` and
 `cache_dir=`. The staged cache and the checksums are described in

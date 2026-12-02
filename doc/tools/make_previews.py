@@ -29,9 +29,11 @@ from pathlib import Path
 
 import numpy as np
 
+from spdnet_datasets.core.config import get_data_root
+
 DOC = Path(__file__).resolve().parents[1]
 OUT = DOC / "_static" / "previews"
-DATA = Path(os.environ.get("SPDNET_DATA_ROOT", "/DATA/DATASET"))
+DATA = get_data_root()
 THEMES = {"light": {"surface": "#ffffff", "ink": "#0b0b0b", "muted": "#52514e"},
           "dark": {"surface": "#1a1a19", "ink": "#f0efec", "muted": "#c3c2b7"}}
 DIVERGING = ["#184f95", "#f0efec", "#b8282a"]

@@ -43,8 +43,7 @@ cite the repository above if you publish results.
 
 - Scene: `source/data/testarea2_new/sg_quac_test2.tif`, 572 × 906 pixels × 125
   bands, float32. QUAC stands for QUick Atmospheric Correction. The scene is in
-  a local metric frame with no EPSG (European Petroleum Survey Group) code. The atlas fiche says 570 × 906; the
-  file is 572 × 906.
+  a local metric frame with no EPSG (European Petroleum Survey Group) code.
 - GT: `sg_quac_test2_gt.tif`, 572 × 906 uint8, codes 1 to 12, 0 = unlabelled
   (213 700 labelled pixels).
 - The dataset folder also holds 1 106 prepared 16 × 16 windows
@@ -124,7 +123,7 @@ The construction follows the original preprocessing script; the window size is
 ## Splits
 
 No paper is known, so there is no official split. The loader proposes a
-spatial split, as recommended in the dataset atlas:
+spatial split:
 
 - The 96 × 96-pixel blocks of the scene (50 non-empty blocks) are the groups
   of a `StratifiedGroupKFold(5)` (seed 0). Test = fold `fold`, validation =
@@ -172,8 +171,7 @@ Through the manager: `{"name": "gsoff", "split": "recommended", ...}`.
 ## Migration notes
 
 - The 15 × 15 windows recomputed from the scene replace the prepared 16 × 16
-  windows: 1 249 windows instead of 1 106 (new reference counts, which differ
-  from the atlas fiche).
+  windows: 1 249 windows instead of 1 106 (new reference counts).
 - `GSOffDataset` is kept as an alias of `GSOFFDataset`.
 - `split=` now names a split (`"recommended"`, `"spatial"`); the former
   `split="train"` raises an error. Use `subset="train"` instead. `subset=None`

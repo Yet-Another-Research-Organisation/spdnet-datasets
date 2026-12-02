@@ -72,7 +72,7 @@ Share of a window shared with the next one, per cut axis:
 
 ## Measured statistics
 
-Measured on the real data (BERTHA, December 2026, default parameters of each mode,
+Measured on the real data (December 2026, default parameters of each mode,
 `describe()`): number of samples, tokens per series, observations per token among the
 unmasked tokens, fraction of SPD (unmasked) tokens and condition number κ of the unmasked
 tokens. Samples: the series exposed (samples whose tokens are all masked are left out and
@@ -98,8 +98,7 @@ use" none: "other" has one cell in each part of the recommended split, and some 
 folds have no "other" cell in a part; the 4 tokens make a short series. The guard band of the
 split (training and validation cells touching a test cell are removed) leaves cells in no
 part: 162 for `descriptors_p16` and 18 for `descriptors_p48` (`describe()["n_unassigned"]`).
-Neither mode was evaluated in the transformer study (the GLCM bounds are fixed constants
-measured on the `recommended` training cells).
+The GLCM bounds are fixed constants measured on the `recommended` training cells.
 
 ## Usage
 

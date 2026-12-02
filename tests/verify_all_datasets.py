@@ -28,44 +28,48 @@ sys.path.insert(0, str(Path(__file__).parent.parent / "src"))
 
 # Import all datasets to register them
 import spdnet_datasets  # noqa: F401
+from spdnet_datasets.core.config import get_data_root
 from spdnet_datasets.manager import DatasetManager
+
+# Legacy flat layout (<root>/<Name>), next to the canonical $SPDNET_DATA_ROOT
+LEGACY_ROOT = get_data_root().parent
 
 # ---- Dataset configurations ----
 # Each entry: (name, {config_overrides}, [list of mode dicts])
 # mode dicts are extra kwargs that define distinct "modes" to verify
 DATASET_CONFIGS = [
-    ("rices90", {"path": "/DATA/Rices_90"}, [{}]),
-    ("hyperleaf", {"path": "/DATA/HyperLeaf2024"}, [
+    ("rices90", {"path": f"{LEGACY_ROOT}/Rices_90"}, [{}]),
+    ("hyperleaf", {"path": f"{LEGACY_ROOT}/HyperLeaf2024"}, [
         {"split": "train", "task": "cultivar", "mode": "cov"},
         {"split": "train", "task": "fertilizer", "mode": "cov"},
     ]),
-    ("hdm05", {"path": "/DATA/HDM05"}, [{}]),
-    ("uav", {"path": "/DATA/Hyperspectral/UAV-HSI-Crop"}, [
+    ("hdm05", {"path": f"{LEGACY_ROOT}/HDM05"}, [{}]),
+    ("uav", {"path": f"{LEGACY_ROOT}/Hyperspectral/UAV-HSI-Crop"}, [
         {"mode": "cov"},
     ]),
-    ("gsoff", {"path": "/DATA/Hyperspectral/GSOFF"}, [
+    ("gsoff", {"path": f"{LEGACY_ROOT}/Hyperspectral/GSOFF"}, [
         {"mode": "cov"},
     ]),
-    ("chikusei", {"path": "/DATA/Hyperspectral/Chikusei"}, [
+    ("chikusei", {"path": f"{LEGACY_ROOT}/Hyperspectral/Chikusei"}, [
         {"mode": "cov"},
     ]),
-    ("deephsfruit", {"path": "/DATA/DeepHS-Fruit"}, [
+    ("deephsfruit", {"path": f"{LEGACY_ROOT}/DeepHS-Fruit"}, [
         {"mode": "cov", "classification_mode": "fruit"},
     ]),
-    ("kaggle_wheat", {"path": "/DATA/Kaggle_Prepared"}, [
+    ("kaggle_wheat", {"path": f"{LEGACY_ROOT}/Kaggle_Prepared"}, [
         {"split": "train"},
     ]),
-    ("ntu120", {"path": "/DATA/NTU_RGBD_120"}, [{}]),
-    ("ci4r", {"path": "/DATA/CI4R-MULTI3"}, [
+    ("ntu120", {"path": f"{LEGACY_ROOT}/NTU_RGBD_120"}, [{}]),
+    ("ci4r", {"path": f"{LEGACY_ROOT}/CI4R-MULTI3"}, [
         {"modality": "77GHz"},
         {"modality": "Xethru"},
     ]),
-    ("dopnet", {"path": "/DATA/Dop-NET"}, [
+    ("dopnet", {"path": f"{LEGACY_ROOT}/Dop-NET"}, [
         {"split": "train"},
         {"split": "test"},
         {"split": "all"},
     ]),
-    ("mvdoppler", {"path": "/DATA/MVDoppler"}, [{}]),
+    ("mvdoppler", {"path": f"{LEGACY_ROOT}/MVDoppler"}, [{}]),
 ]
 
 

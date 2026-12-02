@@ -10,7 +10,7 @@ from spdnet_datasets.real.series_tengeop import tengeop_series
 
 ROOT = str(dataset_path("SAR", "TenGeoP-SARwv"))
 pytestmark = [pytest.mark.real_data,
-              pytest.mark.skipif(not os.path.isdir(ROOT), reason="TenGeoP-SARwv not available")]
+              pytest.mark.skipif(not os.path.isdir(ROOT), reason="TenGeoP-SARwv not available (set SPDNET_DATA_ROOT)")]
 
 
 @pytest.fixture(scope="module")

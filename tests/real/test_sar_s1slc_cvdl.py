@@ -1,4 +1,4 @@
-"""S1SLC_CVDL on the real zarr store: counts per city and class vs the atlas fiche."""
+"""S1SLC_CVDL on the real zarr store: counts per city and class vs reference counts."""
 
 import pytest
 
@@ -8,7 +8,7 @@ pytest.importorskip("zarr")
 from spdnet_datasets.sar.s1slc_cvdl import S1SLCCVDLDataset  # noqa: E402
 
 ROOT = get_data_root() / "SAR" / "S1SLC_CVDL"
-pytestmark = [pytest.mark.real_data, pytest.mark.skipif(not ROOT.exists(), reason="S1SLC_CVDL not available")]
+pytestmark = [pytest.mark.real_data, pytest.mark.skipif(not ROOT.exists(), reason="S1SLC_CVDL not available (set SPDNET_DATA_ROOT)")]
 CHICAGO = {"1": 42359, "2": 33089, "3": 1247, "4": 191, "5": 11348, "6": 22515, "7": 9}
 
 
