@@ -20,7 +20,17 @@ _EXPORTS = {
     'list_grid_info': 'config',
     'list_experiment_sets': 'config',
 
-    # Former i.i.d. generators (deprecated wrappers of generate_series)
+    # Simulators
+    'CovarianceSimulator': 'simulators',
+    'SimulationResult': 'simulators',
+    'WishartConfig': 'simulators',
+    'WishartSimulator': 'simulators',
+    'SeriesSimulator': 'simulators',
+    'AnisotropicConfig': 'simulators',
+    'AnisotropicSimulator': 'simulators',
+    'anisotropic_from_draws': 'simulators',
+
+    # Former i.i.d. generators (deprecated wrappers of WishartSimulator)
     'ScaleMatrixGeneratorDiagonal': 'data_generator',
     'ScaleMatrixGeneratorBlock': 'data_generator',
     'WishartGenerator': 'data_generator',
