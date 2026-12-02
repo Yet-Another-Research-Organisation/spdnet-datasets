@@ -6,7 +6,7 @@ Output contract of every ``*_series`` builder (``real/series*.py``)::
     data, labels, n_obs, groups_or_splits[, mean]
 
 - ``data``: float64 (N, T, p, p), one series of T SPD tokens per sample. Missing tokens (padding, masked dates
-  or windows) are identity matrices (convention E8 of the atlas).
+  or windows) are identity matrices (masked).
 - ``labels``: (N,) integer classes, or float targets for a regression.
 - ``n_obs``: (N,) number of observations behind the covariances of each sample (the smallest or the median over
   its tokens when they differ; documented per builder), so that ``n >= 2p`` can be audited.
@@ -49,7 +49,7 @@ only (``fit_mask`` or the internal split, see each builder).
   official folds (1-3 train, 4 validation, 5 test) and at most a fixed number of parcels per class and fold.
 - :func:`dopnet_series`: Dop-NET hand gestures (4 cells of the training files, persons A-F), log power of the
   central Doppler bins pooled into p bands, covariances over windows of frames: variable lengths, padded with
-  the identity (E8). Also returns the person of each gesture for a split across persons.
+  the identity. Also returns the person of each gesture for a split across persons.
 - :func:`uav_series`: UAV-HSI-Crop, pre-extracted 15 x 15 windows of one scene (100 bands): spectral windows of
   b bands over the 225 pixels, as for HyperLeaf. Windows overlap on the source image, so the split unit is a
   spatial block (block x class), and windows not entirely inside their block are dropped (no shared pixel
@@ -331,7 +331,7 @@ def ci4r_series(
     per covariance (n_images,), recording session per image. ``pooled_cov``: one covariance over all the columns,
     (n_images, 1, p, p) (input of the SPDNet baseline BiMap-ReEig-BatchNorm-LogEig, no series); ``n_obs`` is then the number of columns of each image.
     Every column is kept (no silent removal of the all-zero ones); a constant window (null covariance) becomes an
-    identity token (masked, E8), with a warning giving their count. ``return_mean``: also the (n_images, T, p)
+    identity token (masked), with a warning giving their count. ``return_mean``: also the (n_images, T, p)
     window means."""
     from PIL import Image
 

@@ -8,7 +8,7 @@ of ``window_s`` seconds (step = half a window). Positions are time windows: they
 - ``pooled`` (input of the SPDNet baseline BiMap-ReEig-BatchNorm-LogEig, no series): one covariance over the frames of the valid windows instead.
 - Clips without any valid window are dropped. Windows whose samples are more than half exact zeros (padding silence, 216 ESC-50 clips are mostly silent),
   whose covariance has a null trace, or truncated to fewer than 2p = 40 frames (clips shorter than a window)
-  become identity tokens (masked, E8); series are padded with the identity up to ``t_max``.
+  become identity tokens (masked); series are padded with the identity up to ``t_max``.
 - ESC-50: 2 000 clips of 5 s, 50 classes, 1 s windows (T = 8, n = 86 frames, n/p = 4.3); groups = source
   recording (``src_file``, the official folds never split one).
 - GTZAN: 999 excerpts of 30 s, 10 genres, 3 s windows (T = 19, n = 258 frames, n/p = 13); groups = exact

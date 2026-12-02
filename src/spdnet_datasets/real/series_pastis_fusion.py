@@ -10,7 +10,7 @@ one series per agricultural parcel, the observations of a covariance being the p
   fold), so that the Ledoit-Wolf shrinkage towards a multiple of the identity does not erase the S2 bands
   (reflectances in 1e4 units against dB).
 - Token = Ledoit-Wolf covariance of the 14 variables over the parcel pixels (at least ``min_pixels`` = 30 > 2p).
-  A period without any acquisition of one of the sensors is an identity token (masked, E8).
+  A period without any acquisition of one of the sensors is an identity token (masked).
 - ``pooled`` (input of the SPDNet baseline BiMap-ReEig-BatchNorm-LogEig, no series): one covariance over the pixels x periods, (N, 1, 14, 14).
 - Official folds: 1-3 train, 4 validation, 5 test, each capped by a stratified subsample drawn once (seed 0):
   ``caps`` = (train, val, test).
