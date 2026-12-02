@@ -9,4 +9,7 @@
 
 .. automodule:: spdnet_datasets.synthetic.config
    :members:
+
+.. automodule:: spdnet_datasets.synthetic.series
+   :members:
 ```

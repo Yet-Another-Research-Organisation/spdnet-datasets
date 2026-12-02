@@ -48,3 +48,121 @@ dataset = SimulationDataset(data, labels)
 `ExperimentConfig` and the grids of `synthetic.config` (`GRID_REGISTRY`,
 `get_configs_for_grid`) describe the parameter sweeps of the batch
 normalization study.
+
+## Covariance series
+
+`generate_series` (module `synthetic.series`) draws labelled series
+$(\Sigma_0, \dots, \Sigma_{T-1})$ of $p \times p$ SPD tokens, for sequence
+models. Geometry is affine-invariant; tangent vectors at $G$ are written in
+orthonormal coordinates $\varphi_G$ of dimension $d = p(p+1)/2$, so that
+$\|u\| = d_{AI}(G, \operatorname{Exp}_G(u))$.
+
+1. **Trajectory.** $G(0)$ is a random SPD matrix of condition number
+   `g0_cond`; $G(t)$ follows the geodesic from $G(0)$ along a random unit
+   direction $v$, $G(t) = \operatorname{Exp}_{G(0)}\big(\tfrac{t}{T-1} L v\big)$,
+   with $L$ = `trajectory_norm`.
+2. **Class centres.** $G_i(t) = \operatorname{Exp}_{G(t)}(u_i(t))$, where the
+   class vectors $u_i$ are drawn at $G(0)$ orthogonally to $v$ and
+   parallel-transported to $G(t)$ (transport is an isometry: the class
+   configuration is rigid in time).
+3. **Tokens.** $\Sigma_t$ is drawn around $G_i(t)$, by default from a Wishart
+   distribution of arithmetic mean $G_i(t)$,
+   $\Sigma = G^{1/2} (X X^\top / \nu)\, G^{1/2}$ with $X \in \mathbb{R}^{p \times \nu}$
+   standard Gaussian ($\nu$ = `df`), or the inverse Wishart.
+
+`scenario` sets how the class is carried (`"static"`, `"rotating"`: only the
+direction of rotation of $u_i(t)$ tells the class, `"per_position"`: a new class
+plane at every step) and `target="continuous"` gives a regression target
+$y \sim \mathcal{U}[-1, 1]$ with $u(t) = r\, y\, e_1(t)$. With `n_steps=1` the
+generator draws plain covariance matrices around $G(0)$ (the rotating scenario
+needs two steps).
+
+```python
+from spdnet_datasets.synthetic import SeriesConfig, generate_series, validate_series
+
+series = generate_series(SeriesConfig(n_features=8, n_steps=16), n_series_per_class=100)
+series.data.shape          # (300, 16, 8, 8)
+validate_series(series)    # distances, dispersion, kappa quantiles, n/p, mask fraction
+```
+
+### Options
+
+All options are off by default; with every option off the output does not
+change. The corruptions (noise, conditioning, masking) are drawn from random
+streams of their own, after the tokens: a token that is not corrupted is the
+token of the uncorrupted dataset with the same seed.
+
+`class_radius`
+: A float $r$: $u_i = r(\cos a_i\, e_1 + \sin a_i\, e_2)$, then centred,
+  $u_i \leftarrow u_i - \frac{1}{N}\sum_j u_j$, so that $G(t)$ is the
+  Karcher mean of the class centres. A list $(r_1, \dots, r_N)$:
+  $u_i = r_i(\cos a_i\, e_1 + \sin a_i\, e_2)$ without centring, so that
+  $d_{AI}(G(t), G_i(t)) = r_i$ exactly; $G(t)$ is then a common origin, not
+  the mean of the centres. Classes of small radius are harder.
+
+`class_layout="orthogonal"`
+: $u_i = r_i\, e_i$ with $(v, e_1, \dots, e_N)$ orthonormal, so that
+  $N \le d - 1$. With a common radius, $\|u_i - u_j\| = r\sqrt{2}$ for every
+  pair: the classes are equidistant in the tangent space at $G(t)$ (in
+  affine-invariant distance, up to curvature). After centring,
+  $\|u_i\| = r\sqrt{1 - 1/N}$. In the plane layout, $N \ge 4$ classes are
+  not equidistant. For $p = 2$ ($d = 3$) at most two classes fit.
+
+`trajectory="random_walk"`
+: $G(t+1) = \operatorname{Exp}_{G(t)}(\delta\, w_t)$ with
+  $\delta = L / (T-1)$, $w_0 = v$ and $w_t$ a new uniform unit direction in
+  coordinates at $G(t)$: the step length is that of the geodesic, the
+  direction changes. The class vectors are transported step by step,
+  $u_i(t+1) = \Gamma_{G(t) \to G(t+1)}\, u_i(t)$ (on a curved space, transport
+  depends on the path); they are orthogonal to the first step only.
+
+`token_estimator`, `n_obs`
+: Each token is estimated from $n$ = `n_obs` Gaussian observations
+  $x_k \sim \mathcal{N}(0, G_i(t))$ by an estimator of
+  `spdnet_datasets.core.estimators` (`"scm"`, `"ledoit_wolf"`, ...), after
+  removing their sample mean, as for real data (so $n \ge p + 1$); `df` is not
+  used. The SCM is then a Wishart draw with $n - 1$ degrees of freedom scaled
+  by $(n-1)/n$: what changes with respect to `df` is the explicit ratio $n/p$
+  (1.5 to 5 on real series) and the shrinkage of Ledoit-Wolf, which lowers the
+  condition number of the tokens. For Wishart draws, `df` plays the role of
+  $n$ (`validate_series` reports `n_over_p` = `df / p`).
+
+`noise_level`, `noise_fraction`
+: A token drawn with probability `noise_fraction` becomes
+  $\Sigma + \tfrac{\operatorname{tr}\Sigma}{p}\, N N^\top$, $N \in \mathbb{R}^{p \times p}$
+  with $\mathcal{N}(0, \sigma^2/p)$ entries ($\sigma$ = `noise_level`), so
+  that $\mathbb{E}[N N^\top] = \sigma^2 I$: an SPD contamination whose
+  relative size $\sigma^2$ does not depend on the scale of the token. It
+  lowers the condition number and moves the token away from $G_i(t)$.
+
+`ill_conditioned_fraction`, `ill_conditioned_kappa`, `ill_conditioned_by`
+: A token (or every token of a series, `ill_conditioned_by="series"`) drawn
+  with probability `ill_conditioned_fraction` has its log-spectrum stretched
+  around its mean $m = \frac{1}{p}\sum_k \log\lambda_k$:
+  $\log\lambda_k' = m + \alpha(\log\lambda_k - m)$, with
+  $\alpha = \log\kappa^\star / \log(\lambda_{\max}/\lambda_{\min})$, that is
+  $\Sigma' = (\det\Sigma)^{(1-\alpha)/p}\, \Sigma^\alpha$. Its condition number
+  becomes exactly $\kappa^\star$ (1e6 to 1e9, below the 1e12 limit of
+  `check_spd`), while its eigenvectors, the order of its eigenvalues and its
+  determinant are kept: the class signal stays readable in the orientation and
+  the volume of the token, and in log-Euclidean coordinates the token is
+  $\log\Sigma' = m I + \alpha(\log\Sigma - m I)$, an affine image of the clean
+  one. Affine-invariant distances to the centres, on the other hand, grow
+  with $\alpha$.
+
+`mask_mode`, `mask_fraction`, `min_tokens`
+: The number of masked tokens of a series is
+  $K = \min(B, T - \texttt{min\_tokens})$ with
+  $B \sim \operatorname{Binomial}(T, \texttt{mask\_fraction})$: at least
+  `min_tokens` tokens remain, so that a series is never empty (with $T = 1$,
+  nothing is masked). `"random"` masks $K$ positions drawn uniformly;
+  `"truncate"` masks the last $K$ tokens, which gives variable-length series
+  padded at the end. As in `CovarianceSeries` and `collate_series`, a masked
+  token is the identity matrix and `SeriesData.mask` (`(n_series, T)`, bool) is
+  `False` there. `validate_series` reports the masked fraction and leaves the
+  masked tokens out of the dispersion and of the condition numbers.
+
+The i.i.d. generators above (`WishartGenerator` in particular) and
+`generate_series` both draw Wishart matrices, but they do not share code:
+`WishartGenerator` uses scipy with one random scale matrix per class, without
+time axis.
