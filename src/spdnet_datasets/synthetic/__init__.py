@@ -36,6 +36,7 @@ _EXPORTS = {
     'SeriesData': 'series',
     'generate_series': 'series',
     'sample_wishart': 'series',
+    'sample_covariance': 'series',
     'validate_series': 'series',
 }
 

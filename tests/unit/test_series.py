@@ -340,3 +340,252 @@ def test_default_output_matches_snapshot(name):
     observed = [series.data.sum().item(), series.data[0, -1, 0, 1].item(), series.centres.sum().item(),
                 series.labels.double().sum().item()]
     assert observed == pytest.approx([data_sum, entry, centres_sum, labels_sum], rel=1e-10, abs=1e-12)
+
+
+def test_defaults_have_no_mask_and_report_n_over_p():
+    series = generate_series(SeriesConfig(), 3)
+    assert series.mask is None and set(series.info) == {"step_distance", "class_radius", "n_over_p"}
+    report = validate_series(series)
+    assert report["mask_fraction"] == 0 and report["n_over_p"] == 100 and len(report["kappa"]) == 3
+
+
+# --- single step (plain covariance generation) ---
+
+@pytest.mark.parametrize("options", [{}, {"scenario": "per_position"}, {"target": "continuous"},
+                                     {"mask_mode": "random", "mask_fraction": 1.0}])
+def test_single_step_is_plain_covariance_generation(options):
+    series = generate_series(SeriesConfig(n_steps=1, **options), 5)
+    assert series.data.shape == (15, 1, 3, 3) and series.trajectory.shape == (1, 3, 3)
+    assert (torch.linalg.eigvalsh(series.data) > 0).all()
+    if series.mask is not None:  # never an empty sample
+        assert series.mask.all()
+    if not series.labels.is_floating_point():
+        report = validate_series(series)
+        assert report["step_distance"] == 0 and math.isfinite(report["class_radius"])
+
+
+def test_single_step_rotating_raises():
+    with pytest.raises(ValueError, match="n_steps >= 2"):
+        generate_series(SeriesConfig(scenario="rotating", n_steps=1), 2)
+
+
+# --- masked tokens ---
+
+@pytest.mark.parametrize("mode", ["random", "truncate"])
+@pytest.mark.parametrize("min_tokens", [1, 3])
+def test_mask_invariants(mode, min_tokens):
+    config = SeriesConfig(mask_mode=mode, mask_fraction=0.5, min_tokens=min_tokens)
+    clean = generate_series(SeriesConfig(), 200)
+    series = generate_series(config, 200)
+    mask = series.mask
+    assert mask.shape == (600, 8) and mask.dtype == torch.bool
+    eye = torch.eye(3, dtype=series.data.dtype)
+    assert (series.data[~mask] == eye).all()  # masked token <=> identity
+    assert torch.equal(series.data[mask], clean.data[mask])  # the other tokens are untouched
+    assert (mask.sum(dim=1) >= min_tokens).all()
+    if mode == "truncate":  # valid tokens form a prefix: variable-length series padded at the end
+        lengths = mask.sum(dim=1)
+        assert torch.equal(mask, torch.arange(8) < lengths[:, None])
+        assert len(lengths.unique()) > 3
+    else:
+        assert not torch.equal(mask, torch.arange(8) < mask.sum(dim=1)[:, None])
+    report = validate_series(series)
+    assert report["mask_fraction"] == pytest.approx(1 - mask.double().mean().item())
+    assert 0.4 < report["mask_fraction"] < 0.54  # 0.5 per token, capped by min_tokens
+    # the dispersion ignores the identity tokens
+    assert report["dispersion_q"] == pytest.approx(validate_series(clean)["dispersion_q"], rel=0.1)
+
+
+def test_mask_fraction_one_keeps_min_tokens():
+    series = generate_series(SeriesConfig(mask_mode="random", mask_fraction=1.0, min_tokens=2), 10)
+    assert (series.mask.sum(dim=1) == 2).all()
+
+
+def test_mask_reproducible():
+    config = SeriesConfig(mask_mode="random", mask_fraction=0.3, seed=4)
+    a, b = generate_series(config, 5), generate_series(config, 5)
+    assert torch.equal(a.mask, b.mask) and torch.equal(a.data, b.data)
+
+
+@pytest.mark.parametrize("option", [{"mask_mode": "drop"}, {"mask_fraction": 1.5, "mask_mode": "random"},
+                                    {"min_tokens": 9}, {"min_tokens": 0}])
+def test_mask_options_are_checked(option):
+    with pytest.raises(ValueError):
+        generate_series(SeriesConfig(**option), 2)
+
+
+# --- ill-conditioned tokens ---
+
+@pytest.mark.parametrize("kappa", [1e6, 1e9])
+def test_ill_conditioned_tokens_reach_kappa(kappa):
+    config = SeriesConfig(ill_conditioned_fraction=0.2, ill_conditioned_kappa=kappa)
+    clean = generate_series(SeriesConfig(), 100)
+    series = generate_series(config, 100)
+    ill = series.info["ill_conditioned"]
+    assert 0.15 < ill.double().mean() < 0.25
+    eig = torch.linalg.eigvalsh(series.data[ill])
+    torch.testing.assert_close(eig[:, -1] / eig[:, 0], torch.full((len(eig),), kappa, dtype=eig.dtype),
+                               rtol=1e-6, atol=0)
+    assert torch.equal(series.data[~ill], clean.data[~ill])
+    # interpretable: eigenvectors, order and log det of the clean token are kept
+    torch.testing.assert_close(torch.logdet(series.data[ill]), torch.logdet(clean.data[ill]))
+    _, v_ill = torch.linalg.eigh(series.data[ill])
+    _, v_clean = torch.linalg.eigh(clean.data[ill])
+    torch.testing.assert_close((v_ill * v_clean).sum(dim=-2).abs(), torch.ones(len(eig), 3, dtype=eig.dtype))
+    assert validate_series(series)["kappa"][2] == pytest.approx(kappa, rel=1e-6)
+
+
+def test_ill_conditioned_by_series():
+    series = generate_series(SeriesConfig(ill_conditioned_fraction=0.3, ill_conditioned_by="series"), 50)
+    ill = series.info["ill_conditioned"]
+    assert (ill.all(dim=1) | ~ill.any(dim=1)).all() and ill.any()
+
+
+# --- sample-covariance tokens ---
+
+@pytest.mark.parametrize("estimator", ["scm", "ledoit_wolf"])
+def test_estimated_tokens_spd_and_reproducible(estimator):
+    config = SeriesConfig(token_estimator=estimator, n_obs=5)
+    a, b = generate_series(config, 10), generate_series(config, 10)
+    assert a.data.shape == (30, 8, 3, 3) and torch.equal(a.data, b.data)
+    assert (torch.linalg.eigvalsh(a.data) > 0).all()
+    assert validate_series(a)["n_over_p"] == pytest.approx(5 / 3)
+    # same centres as the Wishart dataset: only the tokens change
+    torch.testing.assert_close(a.centres, generate_series(SeriesConfig(), 10).centres)
+
+
+def test_estimated_tokens_n_over_p_effect():
+    """Fewer observations: larger dispersion and condition numbers; Ledoit-Wolf shrinks kappa."""
+    reports = {n: validate_series(generate_series(SeriesConfig(token_estimator="scm", n_obs=n), 100))
+               for n in (5, 9, 30)}
+    dispersions = [max(reports[n]["dispersion_q"]) for n in (5, 9, 30)]
+    kappas = [reports[n]["kappa"][1] for n in (5, 9, 30)]
+    assert dispersions[0] > dispersions[1] > dispersions[2]
+    assert kappas[0] > kappas[1] > kappas[2]
+    lw = validate_series(generate_series(SeriesConfig(token_estimator="ledoit_wolf", n_obs=5), 100))
+    assert lw["kappa"][1] < reports[5]["kappa"][1]
+
+
+def test_scm_tokens_follow_wishart_n_minus_one():
+    """SCM of n centred Gaussian observations = Wishart(G, n - 1) * (n - 1) / n: same mean."""
+    from spdnet_datasets.synthetic.series import sample_covariance
+
+    centre = torch.tensor([[2.0, 0.5], [0.5, 1.0]], dtype=torch.float64)
+    samples = sample_covariance(centre, 4, 40000, torch.Generator().manual_seed(0), "scm")
+    torch.testing.assert_close(samples.mean(dim=0), centre * 3 / 4, rtol=0.02, atol=0.02)
+
+
+@pytest.mark.parametrize("option", [{"n_obs": None}, {"n_obs": 3}, {"distribution": "inverse_wishart", "n_obs": 9},
+                                    {"match_log_det": True, "n_obs": 9}])
+def test_estimator_options_are_checked(option):
+    with pytest.raises(ValueError):
+        generate_series(SeriesConfig(token_estimator="scm", **option), 2)
+
+
+# --- per-class radius ---
+
+def test_per_class_radius_distances():
+    radii = [0.15, 0.3, 0.6]
+    series = generate_series(SeriesConfig(class_radius=radii), 2)
+    distances = ai.affine_invariant_distance(series.trajectory[None], series.centres)  # (N, T)
+    torch.testing.assert_close(distances, torch.tensor(radii, dtype=distances.dtype)[:, None].expand(-1, 8))
+    torch.testing.assert_close(series.info["class_radius"], torch.tensor(radii, dtype=torch.float64))
+
+
+def test_per_class_radius_checks_length():
+    with pytest.raises(ValueError, match="one radius per class"):
+        generate_series(SeriesConfig(class_radius=[0.1, 0.2]), 2)
+
+
+# --- orthogonal layout ---
+
+@pytest.mark.parametrize("scenario", ["static", "per_position"])
+def test_orthogonal_layout_equidistant(scenario):
+    config = SeriesConfig(n_features=4, n_classes=5, class_layout="orthogonal", scenario=scenario)
+    series = generate_series(config, 2)
+    coords = ai.affine_invariant_log_coordinates(series.centres, series.trajectory)  # (N, T, d)
+    pairs = torch.stack([(coords[i] - coords[j]).norm(dim=-1) for i in range(5) for j in range(i)])
+    torch.testing.assert_close(pairs, torch.full_like(pairs, config.class_radius * math.sqrt(2)))
+    # centred (float radius): G(t) is the centre of the centres, radius r sqrt(1 - 1/N)
+    torch.testing.assert_close(coords.mean(dim=0), torch.zeros_like(coords[0]), atol=1e-10, rtol=0)
+    torch.testing.assert_close(coords.norm(dim=-1), torch.full(coords.shape[:2], 0.3 * math.sqrt(0.8),
+                                                               dtype=coords.dtype))
+    v = ai.affine_invariant_log_coordinates(series.trajectory[-1], series.trajectory[0])
+    torch.testing.assert_close(coords[:, 0] @ v, torch.zeros(5, dtype=v.dtype), atol=1e-10, rtol=0)
+    # affine-invariant distances between centres: equal up to curvature
+    d = ai.affine_invariant_distance(series.centres[:, None], series.centres[None])
+    off = d[~torch.eye(5, dtype=torch.bool)]
+    assert (off.max() - off.min()) / off.mean() < 0.05
+
+
+def test_orthogonal_layout_per_class_radius():
+    radii = [0.1, 0.2, 0.4]
+    series = generate_series(SeriesConfig(class_layout="orthogonal", class_radius=radii), 2)
+    coords = ai.affine_invariant_log_coordinates(series.centres, series.trajectory)
+    torch.testing.assert_close(coords.norm(dim=-1), torch.tensor(radii, dtype=coords.dtype)[:, None].expand(-1, 8))
+    gram = coords[:, 0] @ coords[:, 0].T
+    torch.testing.assert_close(gram, torch.diag(torch.tensor(radii, dtype=gram.dtype) ** 2), atol=1e-10, rtol=0)
+
+
+@pytest.mark.parametrize("option", [{"n_classes": 6}, {"class_angles": [0.0, 90.0, 180.0]},
+                                    {"scenario": "rotating"}, {"target": "continuous"}])
+def test_orthogonal_layout_checks(option):
+    with pytest.raises(ValueError):
+        generate_series(SeriesConfig(class_layout="orthogonal", **option), 2)
+
+
+# --- random walk ---
+
+@pytest.mark.parametrize("scenario", ["static", "rotating", "per_position"])
+def test_random_walk_steps_and_transport(scenario):
+    config = SeriesConfig(trajectory="random_walk", scenario=scenario)
+    series = generate_series(config, 3)
+    trajectory = series.trajectory
+    steps = ai.affine_invariant_distance(trajectory[:-1], trajectory[1:])
+    torch.testing.assert_close(steps, torch.full_like(steps, config.trajectory_norm / 7))
+    total = ai.affine_invariant_distance(trajectory[0], trajectory[-1])
+    assert total < 0.9 * config.trajectory_norm  # not a geodesic
+    assert (torch.linalg.eigvalsh(series.data) > 0).all()
+    if scenario == "static":  # u(t + 1) is the transport of u(t) along the step G(t) -> G(t + 1)
+        u = ai.affine_invariant_log(trajectory, series.centres)  # (N, T, p, p)
+        for t in range(7):
+            moved = ai.affine_invariant_parallel_transport(u[:, t], trajectory[t], trajectory[t + 1])
+            torch.testing.assert_close(moved, u[:, t + 1])
+        report = validate_series(series)
+        assert report["step_distance"] == pytest.approx(config.trajectory_norm / 7)
+    if scenario == "rotating":
+        assert ai.affine_invariant_distance(series.trajectory[None], series.centres).max() < 0.31
+
+
+def test_random_walk_reproducible_and_same_start():
+    a = generate_series(SeriesConfig(trajectory="random_walk", seed=2), 2)
+    b = generate_series(SeriesConfig(trajectory="random_walk", seed=2), 2)
+    geodesic = generate_series(SeriesConfig(seed=2), 2)
+    assert torch.equal(a.data, b.data)
+    torch.testing.assert_close(a.trajectory[:2], geodesic.trajectory[:2])  # same G(0) and first step
+
+
+# --- additive SPD noise ---
+
+def test_additive_noise_fraction_and_scale():
+    config = SeriesConfig(noise_level=0.5, noise_fraction=0.2)
+    clean = generate_series(SeriesConfig(), 200)
+    series = generate_series(config, 200)
+    noisy = series.info["noisy"]
+    assert 0.17 < noisy.double().mean() < 0.23
+    assert torch.equal(series.data[~noisy], clean.data[~noisy])
+    added = series.data[noisy] - clean.data[noisy]
+    assert (torch.linalg.eigvalsh(added) > -1e-9).all()  # an SPD (PSD) contamination
+    scale = clean.data[noisy].diagonal(dim1=-2, dim2=-1).mean(dim=-1)
+    relative = (added / scale[:, None, None]).mean(dim=0)  # E[N N^T] = noise_level^2 I
+    torch.testing.assert_close(relative, 0.25 * torch.eye(3, dtype=relative.dtype), atol=0.02, rtol=0)
+
+
+def test_corruptions_compose():
+    config = SeriesConfig(noise_level=0.3, ill_conditioned_fraction=0.1, mask_mode="truncate",
+                          mask_fraction=0.2, trajectory="random_walk", class_radius=[0.2, 0.3, 0.4])
+    series = generate_series(config, 20)
+    assert (torch.linalg.eigvalsh(series.data) > 0).all()
+    assert (series.data[~series.mask] == torch.eye(3, dtype=series.data.dtype)).all()
+    report = validate_series(series)
+    assert report["kappa"][2] <= 1e6 * (1 + 1e-6) and report["mask_fraction"] > 0
