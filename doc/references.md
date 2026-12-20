@@ -161,6 +161,13 @@ source page instead.
 ```{include} datasets/_cite/aviris_ca_ml.md
 ```
 
+### MUESLI
+
+{doc}`Dataset page <datasets/muesli>`
+
+```{include} datasets/_cite/muesli.md
+```
+
 ## SAR
 
 ### Pol-InSAR-Island

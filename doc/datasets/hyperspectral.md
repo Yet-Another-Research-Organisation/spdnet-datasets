@@ -126,6 +126,18 @@ Airborne time series, land cover
 {bdg-secondary-line}`155×155` {bdg-secondary-line}`13 labels` {bdg-secondary-line}`multilabel` {bdg-secondary-line}`14 dates`
 :::
 
+:::{grid-item-card} MUESLI
+:link: muesli
+:link-type: doc
+:img-top: ../_static/previews/muesli/thumb.png
+:img-alt: preview of MUESLI
+:class-card: sd-card-hover
+
+Airborne, agricultural land cover
+
+{bdg-secondary-line}`32×32` {bdg-secondary-line}`24 / 20 / 7 classes`
+:::
+
 ::::
 
 ```{toctree}
@@ -141,4 +153,5 @@ hyperleaf
 deephsfruit
 hyperpistachio
 aviris_ca_ml
+muesli
 ```
