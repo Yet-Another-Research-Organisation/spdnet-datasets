@@ -18,7 +18,7 @@ html_theme.sidebar_secondary.remove: true
 ```
 
 {bdg-primary-line}`Python ≥ 3.11` {bdg-primary-line}`PyTorch` {bdg-primary-line}`MIT licence`
-{bdg-primary-line}`25 datasets + MOABB + nilearn`
+{bdg-primary-line}`26 datasets + MOABB + nilearn`
 
 ````{container} hero-buttons
 ```{button-ref} getting_started/installation
@@ -183,7 +183,7 @@ PASTIS-R
 :img-alt: the Chikusei scene in false colours
 :class-card: sd-card-hover
 
-Chikusei, GSOFF, UAV-HSI-Crop, HyperLeaf, DeepHS-Fruit and 5 more
+Chikusei, GSOFF, UAV-HSI-Crop, HyperLeaf, DeepHS-Fruit and 6 more
 :::
 
 :::{grid-item-card} SAR

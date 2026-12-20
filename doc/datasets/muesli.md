@@ -200,7 +200,7 @@ CA, FRJ and PTPL lie in 2 or 3 sites only, so some folds cannot test them. With
 |---|---|---|
 | neighbouring windows of one parcel on both sides | folds of whole sampling sites | none (tested: no polygon and no site in two parts) |
 | neighbouring parcels of one farm on both sides | sites more than 100 m apart; a site is never split | spatial autocorrelation between sites of one landscape |
-| band statistics from validation or test | standardisation and scale fitted on the training part of `fold` only | the other folds of `dataset.splits` do not exist: one instance per fold |
+| band statistics from validation or test | standardisation and scale fitted on the training part of `fold` only (also with `split="random"`) | one instance per fold |
 | sample-level `random` split | available but leaky | do not draw conclusions from it |
 | single scene, single date | none possible | no temporal or cross-scene transfer |
 
