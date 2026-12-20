@@ -224,6 +224,14 @@ def test_download_uses_the_pinned_revision_once(
     assert len(ds) == 71 and sorted(calls) == sorted(fpha.HF_FILES)
     assert (cache / "fpha" / "downloads" / fpha.HF_REVISION / fpha.ZIP).exists()
 
+    def offline(*args, **kwargs):
+        raise MissingCredentialsError("no token")
+
+    # files already downloaded: no token needed
+    monkeypatch.setattr(access, "hf_download", offline)
+    b = fetch_fpha(tmp_path / "absent", cache_dir=cache, features="c21")
+    assert b.covariances.shape == (71, 21, 21)
+
 
 @pytest.mark.parametrize(
     "error",

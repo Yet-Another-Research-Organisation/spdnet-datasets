@@ -298,13 +298,15 @@ def download_fpha(cache_dir=None, interactive=None):
     """Folder holding :data:`ZIP` and :data:`SPLIT_FILE` of the pinned revision.
 
     Downloaded once from Hugging Face into ``<cache_dir>/fpha/downloads/<revision>/``
-    with the user's token and checked (size, sha256); a complete file is not
-    downloaded again.
+    with the user's token and checked (size, sha256). Files already there are
+    only checked again: no token is needed once both are downloaded.
     """
     from ..core.access import MissingCredentialsError, hf_download
 
     dest = downloads_dir(cache_dir, "fpha") / HF_REVISION
     for name, (size, sha) in HF_FILES.items():
+        if (dest / name).is_file():
+            continue
         try:
             hf_download(
                 HF_REPO,
@@ -324,6 +326,7 @@ def download_fpha(cache_dir=None, interactive=None):
             raise MissingCredentialsError(
                 f"Hugging Face refused the download (HTTP {exc.code}). {_HELP}"
             ) from exc
+    _check_files(dest)
     return dest
 
 
