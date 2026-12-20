@@ -26,7 +26,7 @@ MODULES = [
     "hyperspectral.hyperpistachio", "hyperspectral.aviris_ca_ml",
     "hyperspectral.hyperleaf", "hyperspectral.deephsfruit", "sar.cpazmal",
     "sar.pol_insar_island", "sar.s1slc_cvdl", "sar.air_polsar_seg", "sar.atrnet_star",
-    "sar.fusar_ship", "sar.mstar",
+    "sar.fusar_ship", "sar.mstar", "skeleton.fpha",
 ]
 DOWNLOADABLE = {"audio.esc50", "audio.gtzan", "sits.pastis_r", "sar.cpazmal"}
 # lot A: static registries (sha256, or the md5 published by figshare for Dop-NET)
@@ -38,6 +38,8 @@ DOWNLOADABLE |= {"hyperspectral.chikusei", "hyperspectral.placenta", "hyperspect
                  "sar.pol_insar_island", "sar.air_polsar_seg", "sar.fusar_ship"}
 # Hugging Face with a token (private repository), revision and LFS sha256 pinned
 DOWNLOADABLE |= {"hyperspectral.aviris_ca_ml"}
+# gated Hugging Face (terms accepted, user's token), revision and sha256 pinned
+DOWNLOADABLE |= {"skeleton.fpha"}
 CREDENTIALS = {"hyperspectral.kaggle_wheat", "hyperspectral.hyperleaf", "sar.atrnet_star"}
 
 

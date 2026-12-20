@@ -40,7 +40,7 @@ from .sar import (
     S1SLCCVDLDataset,
 )
 from .sits import PastisRDataset, fetch_pastis_r
-from .skeleton import HDM05Dataset, NTURGBD120Dataset
+from .skeleton import FPHADataset, HDM05Dataset, NTURGBD120Dataset
 
 __version__ = "0.1.0"
 
@@ -58,6 +58,7 @@ __all__ = [
     'Rices90Dataset',
     'HyperLeafDataset',
     'HDM05Dataset',
+    'FPHADataset',
     'UAVDataset',
     'GSOffDataset',
     'GSOFFDataset',
