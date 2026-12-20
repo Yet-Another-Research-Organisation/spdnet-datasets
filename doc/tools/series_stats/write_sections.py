@@ -301,6 +301,8 @@ here).""",
 }
 
 NO_SERIES = {
+    "fpha": """FPHA has no covariance-series mode for now; the loader gives one covariance per
+sequence.""",
     "hdm05": """HDM05 has no covariance-series mode: the local export and the ETH archive hold
 the 93 × 93 covariances only, without the joint trajectories that tokens would be cut from.""",
     "s1slc_cvdl": """S1SLC_CVDL has no covariance-series mode: the SAR patch datasets are

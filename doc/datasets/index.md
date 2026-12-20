@@ -30,9 +30,9 @@ Environmental sounds, music genres, bird songs.
 :img-alt: an NTU RGB+D 120 skeleton
 :class-card: sd-card-hover
 
-Motion capture and 3D action recognition.
+Motion capture, 3D action recognition, hand actions.
 
-{bdg-secondary-line}`2 datasets`
+{bdg-secondary-line}`3 datasets`
 :::
 
 :::{grid-item-card} Micro-Doppler radar

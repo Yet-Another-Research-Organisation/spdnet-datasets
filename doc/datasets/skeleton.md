@@ -1,10 +1,22 @@
 # Skeleton
 
-Motion-capture and Kinect skeletons: the covariance of joint coordinates over the frames of a sequence.
+Motion-capture, Kinect and hand skeletons: the covariance of joint coordinates over the frames of a sequence.
 
 ::::{grid} 1 2 3 3
 :gutter: 3
 :class-container: dataset-tiles
+
+:::{grid-item-card} FPHA
+:link: fpha
+:link-type: doc
+:img-top: ../_static/previews/fpha/thumb.png
+:img-alt: preview of FPHA
+:class-card: sd-card-hover
+
+First-person hand actions, 21 hand joints
+
+{bdg-secondary-line}`63×63 or 21×21` {bdg-secondary-line}`45 actions` {bdg-secondary-line}`1 175 sequences`
+:::
 
 :::{grid-item-card} HDM05
 :link: hdm05
@@ -35,6 +47,7 @@ Motion capture, 31 joints
 ```{toctree}
 :hidden:
 
+fpha
 hdm05
 ntu120
 ```
