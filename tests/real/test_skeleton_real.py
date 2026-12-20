@@ -35,6 +35,7 @@ def test_hdm05_counts_match_sheet():
 
 
 def test_hdm05_c93_and_c31(tmp_path):
+    _root("HDM05")
     b = hdm05.fetch_hdm05(cache_dir=tmp_path)
     assert b.covariances.shape == (1482, 93, 93) and len(b.excluded) == 604
     assert (b.meta["n_obs"] >= 186).all()
@@ -46,6 +47,7 @@ def test_hdm05_c93_and_c31(tmp_path):
 
 
 def test_hdm05_dataset_honours_class_limits(tmp_path):
+    _root("HDM05")
     ds = hdm05.HDM05Dataset(cache_dir=tmp_path, features="c31", max_classes=10,
                             max_samples_per_class=10, subset=None, verbose=False)
     assert len(ds.classes) == 10 and np.bincount(ds.labels).max() <= 10
@@ -80,6 +82,7 @@ def test_ntu_split_function_has_no_subject_leakage(ntu_index):
 
 
 def test_ntu_subset_covariances(tmp_path):
+    _root("NTU_RGBD_120")
     b = ntu120.fetch_ntu120(cache_dir=tmp_path, limit=300, verify=None)
     assert b.covariances.shape[1:] == (15, 15)
     assert (b.meta["n_obs"] >= 30).all()
@@ -88,6 +91,7 @@ def test_ntu_subset_covariances(tmp_path):
 
 @pytest.mark.slow
 def test_ntu_full_excludes_the_356_files_without_body():
+    _root("NTU_RGBD_120")
     b = ntu120.fetch_ntu120(verify=None)
     reasons = b.excluded.reason
     assert (reasons == "no body").sum() == 356
