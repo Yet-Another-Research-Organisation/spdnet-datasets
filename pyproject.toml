@@ -42,6 +42,8 @@ robust = ["yetanotherspdnet"]
 audio = ["pyarrow>=12.0", "soundfile>=0.12"]
 # AVIRIS-C California multilabel: Parquet shards
 aviris = ["pyarrow>=12.0"]
+# MUESLI: GeoTIFF tiles and the ground-truth shapefile
+muesli = ["rasterio>=1.3", "geopandas>=0.14"]
 sits = ["geopandas>=0.14"]
 # S1SLC_CVDL is a zarr v3 store; MSTAR / AIR-PolSAR-Seg read jpg / png with Pillow
 sar = ["zarr>=3.0", "rasterio>=1.3", "Pillow>=9.0"]

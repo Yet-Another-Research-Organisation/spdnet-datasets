@@ -1,0 +1,1 @@
+- M. Fauvel, D. Sheeren and A. Viallate, "MUESLI Hyperspectral & LiDar Data Set", Zenodo, 2021, CC BY 4.0. doi:[10.5281/zenodo.5793191](https://doi.org/10.5281/zenodo.5793191)

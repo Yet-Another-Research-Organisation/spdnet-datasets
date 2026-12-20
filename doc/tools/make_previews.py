@@ -308,6 +308,31 @@ def aviris_ca_ml():
     return [("rgb", img, dates[k]) for img, k in zip(imgs, pick, strict=True)]
 
 
+def muesli():
+    """Four 64 x 64 crops (128 m) of the mosaic around a pure 8 x 8 window of four classes
+    (false colour: NIR 860 / red 650 / green 550 nm); the window is outlined."""
+    import rasterio
+    from rasterio.windows import Window
+
+    from spdnet_datasets.hyperspectral import muesli as M
+
+    ds = M.MUESLIDataset(verbose=False)
+    prefix, _, _ = M._tiles(ds.data_dir)
+    bands = [int(np.argmin(np.abs(M.WAVELENGTHS - w))) + 1 for w in (860, 650, 550)]
+    names = {"CB": "wheat", "FF": "broad-leaved forest", "PPP": "grazed permanent meadow",
+             "CT": "sunflower"}
+    out = []
+    with rasterio.open(f"{prefix}/mosaic.vrt") as src:
+        for code, name in names.items():
+            rows = ds.meta[ds.meta["label"] == code]
+            m = rows.iloc[len(rows) // 2]
+            img = src.read(bands, window=Window(int(m["col"]) - 28, int(m["row"]) - 28, 64, 64))
+            rgb = np.stack([_stretch(np.asarray(b, np.float64), 2, 98) for b in img], -1)
+            rgb[28, 28:36] = rgb[35, 28:36] = rgb[28:36, 28] = rgb[28:36, 35] = [1.0, 0.85, 0.2]
+            out.append(("rgb", rgb, f"{code}: {name}"))
+    return out
+
+
 # --- SAR ----------------------------------------------------------------------------
 def _chips(name, channel=0, log=True, **kw):
     s = _loader_samples(name, return_raw=True, **kw)
@@ -405,7 +430,7 @@ def synthetic():
 PREVIEWS = {f.__name__: f for f in (
     esc50, gtzan, birdset_xcm, urbansound8k, hdm05, ntu120, ci4r, dopnet, mvdoppler, pastis_r,
     chikusei, gsoff, uav_hsi_crop, kaggle_wheat, placenta, rices90, hyperleaf, deephsfruit,
-    hyperpistachio, aviris_ca_ml, pol_insar_island, cpazmal, s1slc_cvdl, air_polsar_seg, atrnet_star,
+    hyperpistachio, aviris_ca_ml, muesli, pol_insar_island, cpazmal, s1slc_cvdl, air_polsar_seg, atrnet_star,
     fusar_ship, mstar, moabb, nilearn, synthetic)}
 PREVIEWS["fpha"] = fpha
 
