@@ -1,8 +1,8 @@
 """FPHA: First-Person Hand Action benchmark, 3D hand pose (Garcia-Hernando et al., 2018).
 
-1 175 sequences of the 3D pose of the right hand (21 joints, world coordinates in
-mm, magnetic sensors) of 6 subjects performing 45 actions with 25 objects, filmed
-from a first-person view. Only the hand pose is used (no RGB-D video, no object
+1 175 sequences of the 3D pose of the hand (21 joints, world coordinates in mm,
+inferred from 6 magnetic sensors) of 6 subjects performing 45 actions with 26
+objects, filmed from a first-person view. Only the hand pose is used (no RGB-D video, no object
 pose). The copy holds the files as downloaded, read in place without extraction:
 
 - ``Hand_pose_annotation_v1.zip``:
