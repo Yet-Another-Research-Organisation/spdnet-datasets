@@ -98,7 +98,7 @@ SOURCES = {  # name: (md5 of the Zenodo record, size in bytes); LiDAR_MUESLI.zip
 }
 FILES = {ZENODO + urllib.parse.quote(name) + "?download=1": md5
          for name, (md5, _) in SOURCES.items()}
-REQUIRED = (TILES_ZIP, "gt.shp", "gt.shx", "gt.dbf", "gt.prj")
+GROUND_TRUTH = ("gt.shp", "gt.shx", "gt.dbf", "gt.prj")
 
 N_BANDS = 438
 NODATA = -10000
@@ -339,9 +339,10 @@ def fetch_muesli(data_dir=None, cache_dir=None, keep=None, estimator="scm", forc
     Parameters
     ----------
     data_dir : path, optional
-        Folder holding ``Hyper_2m_Tiles.zip`` and ``gt.*`` (default
-        ``<root>/HYPERSPECTRAL/MUESLI``); without it, the files are downloaded
-        from Zenodo into ``<cache_dir>/MUESLI/downloads/``.
+        Folder holding ``gt.*`` and ``Hyper_2m_Tiles.zip`` or the extracted
+        ``Hyper_2m_Tiles/`` folder (default ``<root>/HYPERSPECTRAL/MUESLI``);
+        without them, the files are downloaded from Zenodo into
+        ``<cache_dir>/MUESLI/downloads/``.
     window : int
         Side of the square windows in pixels (default 8: n = 64).
     n_bands : int
@@ -369,8 +370,9 @@ def fetch_muesli(data_dir=None, cache_dir=None, keep=None, estimator="scm", forc
     bands = select_bands(n_bands)
     check_sample_size(window * window, len(bands))
     root = dataset_path(DOMAIN, NAME, data_dir)
-    if all((root / r).exists() for r in REQUIRED):
-        check_local(root, verify=verify, required=REQUIRED)
+    tiles = next((t for t in (TILES_ZIP, f"{TILES_DIR}/mosaic.vrt") if (root / t).exists()), None)
+    if tiles is not None and all((root / r).exists() for r in GROUND_TRUTH):
+        check_local(root, verify=verify, required=(tiles, *GROUND_TRUTH))
     else:
         root = downloads_dir(NAME, cache_dir)
         for name, (md5, size) in SOURCES.items():
@@ -442,7 +444,8 @@ class MUESLIDataset(HSIDataset):
     geometric mean 1), the mean and the raw window by ``sqrt(s)``. ``groups`` =
     site; ``meta`` has ``row``, ``col``, ``polygon``, ``label`` (acronym),
     ``site`` and ``fold``; ``raw`` is the standardised window (w, w, p) float32,
-    NaN at nodata pixels.
+    NaN at nodata pixels. With ``split="random"`` the standardisation still comes
+    from the training sites of ``fold``.
     """
 
     def __init__(self, data_dir=None, *, class_set="fine", window=8, n_bands=32, fold=0,

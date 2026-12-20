@@ -110,6 +110,15 @@ def test_fetch_windows_and_exclusions(release, tmp_path):
     assert np.all(np.linalg.eigvalsh(np.asarray(b.covariances))[:, 0] > 0)
 
 
+def test_extracted_tile_folder(release, tmp_path):
+    root, _ = release
+    with zipfile.ZipFile(root / M.TILES_ZIP) as z:
+        z.extractall(root)
+    (root / M.TILES_ZIP).unlink()  # only the extracted Hyper_2m_Tiles/ folder is left
+    b = _fetch(root, tmp_path)
+    assert b.root == root and b.covariances.shape == (147, 8, 8)
+
+
 def test_windows_straddling_tiles(release, tmp_path):
     root, cube = release
     b = _fetch(root, tmp_path, window=6)  # 6 does not divide the 32-row tiles
