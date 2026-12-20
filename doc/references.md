@@ -43,6 +43,13 @@ source page instead.
 
 ## Skeleton
 
+### FPHA
+
+{doc}`Dataset page <datasets/fpha>`
+
+```{include} datasets/_cite/fpha.md
+```
+
 ### HDM05
 
 {doc}`Dataset page <datasets/hdm05>`

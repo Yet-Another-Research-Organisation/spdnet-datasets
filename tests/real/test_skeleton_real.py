@@ -1,4 +1,4 @@
-"""HDM05 and NTU RGB+D 120 against the local copies and their reference counts."""
+"""HDM05, NTU RGB+D 120 and FPHA against the local copies and their reference counts."""
 
 import json
 from collections import Counter
@@ -7,8 +7,8 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from spdnet_datasets.core import assert_no_leakage
-from spdnet_datasets.skeleton import hdm05, ntu120
+from spdnet_datasets.core import assert_no_leakage, check_spd
+from spdnet_datasets.skeleton import fpha, hdm05, ntu120
 from tests.conftest import dataset_dir, skip_if_missing
 
 pytestmark = [pytest.mark.real_data,
@@ -92,3 +92,31 @@ def test_ntu_full_excludes_the_356_files_without_body():
     reasons = b.excluded.reason
     assert (reasons == "no body").sum() == 356
     assert len(b.labels) + len(b.excluded) == 114480
+
+
+# -- FPHA ---------------------------------------------------------------------------
+def test_fpha_index_matches_the_official_split():
+    index = fpha.fpha_index(_root("FPHA"))
+    assert len(index) == 1175 and index["label"].nunique() == 45
+    assert index["official"].value_counts().to_dict() == {"train": 600, "test": 575}
+    assert index.groupby("label")["label_index"].nunique().eq(1).all()  # one index per action
+    cells = index.groupby(["subject", "label"])["official"].nunique()
+    assert len(cells) == 270 and (cells == 2).all()  # within-subject: every cell on both sides
+
+
+@pytest.mark.parametrize("features, p, kappa", [("c63", 63, 1.6e3), ("c21", 21, 7.3e2)])
+def test_fpha_covariances_and_splits(tmp_path, features, p, kappa):
+    b = fpha.fetch_fpha(_root("FPHA"), cache_dir=tmp_path, features=features)
+    assert b.covariances.shape == (1174, p, p)
+    assert b.excluded["id"].tolist() == ["Subject_4/read_letter/3"]
+    check_spd(b.covariances)
+    lam = np.linalg.eigvalsh(b.covariances)
+    assert np.median(lam[:, -1] / lam[:, 0]) == pytest.approx(kappa, rel=0.05)
+    off, ids = b.splits["official"], b.meta["id"].to_numpy()
+    assert (len(off["train"]) + len(off["val"]), len(off["test"])) == (600, 574)
+    for a, c in (("train", "val"), ("train", "test"), ("val", "test")):
+        assert_no_leakage(ids[off[a]], ids[off[c]], what="sequence")
+    xs = b.splits["cross_subject"]
+    for a, c in (("train", "val"), ("train", "test"), ("val", "test")):
+        assert_no_leakage(b.groups[xs[a]], b.groups[xs[c]], what="subject")
+    assert all(len(set(b.labels[xs[r]])) == 45 for r in xs)

@@ -46,6 +46,7 @@ DIVERGING = ["#184f95", "#f0efec", "#b8282a"]
 #   kind "spec"  array (p, T) (low frequencies first), scaled to [0, 1]
 #   kind "corr"  array (p, p) correlation in [-1, 1]
 #   kind "skel"  array (T, 25, 3) joint coordinates
+#   kind "hand"  array (T, 21, 3) hand joint coordinates (FPHA order)
 #   kind "lines" array (k, p) spectra of a few pixels
 # ---------------------------------------------------------------------------
 def _stretch(a, lo=1, hi=99):
@@ -158,6 +159,11 @@ def urbansound8k():
 def ntu120():
     s = _loader_samples("ntu120", subset=None, verify=None, features="joints", return_raw=True)
     return [("skel", np.asarray(_raw(x)).reshape(-1, 25, 3), lab) for x, lab in s]
+
+
+def fpha():
+    s = _loader_samples("fpha", subset=None, verify=None, normalize=False, return_raw=True)
+    return [("hand", np.asarray(_raw(x)).reshape(-1, 21, 3), lab) for x, lab in s]
 
 
 def hdm05():
@@ -401,6 +407,7 @@ PREVIEWS = {f.__name__: f for f in (
     chikusei, gsoff, uav_hsi_crop, kaggle_wheat, placenta, rices90, hyperleaf, deephsfruit,
     hyperpistachio, aviris_ca_ml, pol_insar_island, cpazmal, s1slc_cvdl, air_polsar_seg, atrnet_star,
     fusar_ship, mstar, moabb, nilearn, synthetic)}
+PREVIEWS["fpha"] = fpha
 
 
 # ---------------------------------------------------------------------------
@@ -409,6 +416,11 @@ PREVIEWS = {f.__name__: f for f in (
 NTU_BONES = [(1, 2), (2, 21), (3, 21), (4, 3), (5, 21), (6, 5), (7, 6), (8, 7), (9, 21),
              (10, 9), (11, 10), (12, 11), (13, 1), (14, 13), (15, 14), (16, 15), (17, 1),
              (18, 17), (19, 18), (20, 19), (22, 23), (23, 8), (24, 25), (25, 12)]
+
+# FPHA: wrist to the 5 MCP, then MCP-PIP-DIP-TIP of each finger (0-based)
+HAND_BONES = [(0, 1 + f) for f in range(5)] + [
+    (a, b) for f in range(5) for a, b in ((1 + f, 6 + 3 * f), (6 + 3 * f, 7 + 3 * f),
+                                          (7 + 3 * f, 8 + 3 * f))]
 
 
 def _draw(ax, kind, a, theme):
@@ -444,6 +456,18 @@ def _draw(ax, kind, a, theme):
             for u, v in NTU_BONES:
                 ax.plot([j[u - 1, 0] + dx, j[v - 1, 0] + dx], [j[u - 1, 1], j[v - 1, 1]],
                         color=col, linewidth=1.6, alpha=0.35 + 0.65 * (k + 1) / len(frames),
+                        solid_capstyle="round")
+        ax.set_aspect("equal")
+    elif kind == "hand":  # three frames side by side, image y axis pointing down
+        col = "#eb6834" if theme == "light" else "#f0995e"
+        frames = np.linspace(0, len(a) - 1, 3).astype(int)
+        span = np.ptp(a[..., 0])
+        for k, f in enumerate(frames):
+            j = a[f]
+            dx = k * span * 1.1
+            for u, v in HAND_BONES:
+                ax.plot([j[u, 0] + dx, j[v, 0] + dx], [-j[u, 1], -j[v, 1]], color=col,
+                        linewidth=1.6, alpha=0.35 + 0.65 * (k + 1) / len(frames),
                         solid_capstyle="round")
         ax.set_aspect("equal")
     ax.set_xticks([]), ax.set_yticks([])
