@@ -123,5 +123,6 @@ def test_birdset_recordist_folds_do_not_leak():
 
 
 def test_birdset_subset_covariances(tmp_path):
+    _root("BirdSet_XCM")
     b = birdset_xcm.fetch_birdset_xcm(cache_dir=tmp_path, limit=20)
     _check_covariances(b)
